@@ -81,7 +81,7 @@ export const AVVISI = {
   // --- Gruppo 8: giornata e personale ---
   giornata: {
     titolo: 'Una nuova giornata!',
-    testo: 'Ogni giornata dura circa 4 minuti e mezzo. A fine giornata i lavoratori ricevono la paga: la pago io da sola con le tue monete.',
+    testo: 'Ogni giornata dura circa 4 minuti e mezzo. A fine giornata i lavoratori ricevono la paga: la paga parte da sola, con le tue monete.',
   },
   personale: {
     titolo: 'Il personale',

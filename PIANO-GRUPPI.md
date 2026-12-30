@@ -1,6 +1,6 @@
 # Piano dei gruppi di modifiche
 
-> **Stato (aggiornato il 2026-10-27):** tutti i gruppi di modifiche sono **fatti, provati e approvati dall'utente e salvati** (ultimo commit di codice: Gruppo 5 = a7d4df2). Il 2026-10-30 l'utente ha dato un nuovo piano con i Gruppi 6-11 (vedi “Cosa resta da fare”), non ancora iniziati; dopo ci sono le espansioni di `PIANO-ESPANSIONI.md`.
+> **Stato (aggiornato il 2026-12-30):** i Gruppi da 1 a 8 (compresi A, B e C) sono **fatti, provati e approvati dall'utente e uniti a `main`**. Restano i Gruppi 9-11 (vedi “Cosa resta da fare”), non ancora iniziati; dopo ci sono le espansioni di `PIANO-ESPANSIONI.md`.
 > Il racconto completo dei gruppi finiti (richieste dell'utente, prove, correzioni, decisioni, numeri) è in [ARCHIVIO.md](ARCHIVIO.md): **non serve leggerlo a ogni sessione**, solo se serve capire perché una cosa è fatta in un certo modo.
 
 Come si lavora: un gruppo alla volta; dopo ogni gruppo una verifica veloce (il gioco lo prova l'utente, niente partite di prova lunghe), aggiornare il README e dire cosa è stato fatto. Commit solo quando lo dice l'utente. Se la sessione sta per finire, fermarsi alla fine di un gruppo e dirlo.
@@ -19,6 +19,7 @@ Come si lavora: un gruppo alla volta; dopo ogni gruppo una verifica veloce (il g
 | 5 | Grafica della segheria (capanno, tettoia con sega, tre aspetti con le mura) | a7d4df2 |
 | 6 | Avvisi con mini tutorial per le novità (`src/avvisi.js`) | 734bc33 |
 | 7 | Nuova economia e rallentamenti, cantieri con teli e svelamento a onda, cantieri anche in corsa | 6c699b5 + ramo bozza-gruppo7 unito a main (2026-10-31) |
+| 8 | Giornata, paga, menu del personale e stanchezza | ramo bozza-gruppo8 unito a main (2026-12-30) |
 
 
 ## Note già decise (dalle sessioni precedenti)
@@ -43,23 +44,23 @@ Come si lavora: un gruppo alla volta; dopo ogni gruppo una verifica veloce (il g
 ## Cosa resta da fare
 
 Piano dato dall'utente il 2026-10-30 (testo originale). Si lavora un gruppo alla volta, nell'ordine 6 → 11.
-**Stato (aggiornato il 2026-10-31): il Gruppo 6 è FATTO, approvato e salvato (734bc33). Il Gruppo 7 è FATTO, provato e approvato dall'utente, unito a `main` (commit finale a15cb86, avanzamento semplice, cronologia non riscritta) e inviato su GitHub; il ramo `bozza-gruppo7` è chiuso (resta su GitHub, identico a `main`). Restano da fare: la proposta di durata dei lavori (sotto, NON applicata, aspetta l'ok dell'utente) e il Gruppo 8 (non iniziato: si comincia in una nuova sessione).**
+**Stato (aggiornato il 2026-12-30): il Gruppo 6 è FATTO, approvato e salvato (734bc33). Il Gruppo 7 è FATTO, provato e approvato dall'utente, unito a `main` (commit finale a15cb86, avanzamento semplice, cronologia non riscritta) e inviato su GitHub; il ramo `bozza-gruppo7` è chiuso (resta su GitHub, identico a `main`). Il Gruppo 8 è FATTO, provato e approvato dall'utente il 2026-12-30, unito a `main` nello stesso modo; il ramo `bozza-gruppo8` è chiuso. Restano da fare: la proposta di durata dei lavori (sotto, NON applicata, aspetta l'ok dell'utente) e i Gruppi 9-11 (non iniziati).**
 Gruppo 6, com'è fatto: vedi README, “Avvisi delle novità”. Il sistema è in `src/avvisi.js`: per aggiungere un avviso (anche nei Gruppi 8-11: giornata, personale, nuove zone, affumicatoio, clienti...) basta un testo in `AVVISI` e una riga in `controllaAvvisi` (`segheria.js` per la base, `corsa.js` per la corsa).
 
-### Come riprendere (aggiornato il 2026-10-31)
+### Come riprendere (aggiornato il 2026-12-30)
 
-1. Si lavora su `main` (il Gruppo 7 è unito, commit a15cb86; il ramo `bozza-gruppo7` è chiuso). Per ogni gruppo nuovo conviene un ramo di bozza nuovo (`git checkout -b bozza-gruppo8`) e l'unione a `main` solo dopo il via dell'utente.
+1. Si lavora su `main` (i Gruppi 7 e 8 sono uniti; i rami `bozza-gruppo7` e `bozza-gruppo8` sono chiusi). Per ogni gruppo nuovo conviene un ramo di bozza nuovo (`git checkout -b bozza-gruppo9`) e l'unione a `main` solo dopo il via dell'utente.
 2. Riaccendere il server di prova: `npm run dev` e aprire `http://localhost:5173/?reset&ricco&cantieri=1` (sul telefono: l'indirizzo di rete che stampa Vite). Per una partita pulita senza toccare il salvataggio della 5173: un secondo server su un'altra porta (`npx vite --host --port 5174`) con `?reset&senzatutorial`: il salvataggio del browser è separato per porta.
-3. Prima cosa da decidere con l'utente: la proposta di durata dei lavori (tabella più sotto, NON applicata). Poi iniziare il Gruppo 8 (giornata e personale).
+3. Prima cosa da decidere con l'utente: la proposta di durata dei lavori (tabella più sotto, NON applicata). Poi il Gruppo 9 (zona lavorazione legna): prima solo uno screenshot della mappa e una proposta di dove mettere le zone 9-11, senza codice.
 
-### GRUPPO 8 (giornata e personale): piano APPROVATO dall'utente il 2026-10-31 (paga media e margine di 30 s scelti; pulsante "Sveglia" nel menu oltre a tocco e avvicinamento; offline invariato). Lavoro sul ramo `bozza-gruppo8`, sottogruppi A-E
+### GRUPPO 8 (giornata e personale): piano APPROVATO dall'utente il 2026-10-31 (paga media e margine di 30 s scelti; pulsante "Sveglia" nel menu oltre a tocco e avvicinamento; offline invariato). Fatto in sottogruppi A-E, provato e approvato il 2026-12-30
 
-**STATO (fine sessione del 2026-10-31): il Gruppo 8 è SCRITTO E VERIFICATO DA CODE, IN ATTESA DELLA PROVA DELL'UTENTE.** Sottogruppi A-E tutti fatti, sul ramo `bozza-gruppo8` (commit di salvataggio sul ramo e inviato su GitHub; **`main` NON è stato toccato e niente è stato unito**). Verificati con Chrome dopo ogni sottogruppo (telefono, processore 4 volte più lento, 59-60 fotogrammi al secondo, console pulita); regressione dei cantieri e della corsa rifatta: invariata. Il Gruppo 9 NON è iniziato.
+**STATO (2026-12-30): il Gruppo 8 è FATTO, PROVATO E APPROVATO DALL'UTENTE, unito a `main`** (avanzamento semplice, cronologia non riscritta) e inviato su GitHub. Dopo la prova è cambiata solo la frase dell'avviso “Una nuova giornata!”: “la paga parte da sola, con le tue monete”. Il Gruppo 9 NON è iniziato.
 
-**Indirizzo di prova** (partita pulita sulla porta 5174; serve `npm run dev -- --port 5174` o `npx vite --host --port 5174` dal ramo `bozza-gruppo8`):
+**Indirizzo di prova** (partita pulita sulla porta 5174; serve `npm run dev -- --port 5174` o `npx vite --host --port 5174`):
 `http://localhost:5174/?reset&senzatutorial&ricco&giornata=30&stanchezza=10`  (telefono: sostituire `localhost` con l'indirizzo di rete che stampa Vite, per esempio `192.168.1.52`). `giornata=30` = giornata di 30 secondi, `stanchezza=10` = si stancano dopo 10-15 secondi (solo prove). Senza questi due comandi si prova la partita normale (giornata 270 s, stanchezza 150-210 s).
 
-**Cosa controllare nella prova:**
+**Cosa è stato controllato nella prova (utile per ricontrollare in futuro):**
 1. **Giornata (A)**: etichetta “Giorno N” con barretta sotto l'ingranaggio; a fine giornata schermo nero di circa 2 secondi con “Giorno N+1” (e “Paga: -X monete” se ci sono lavoratori a pagamento), poi l'avviso “Una nuova giornata!”; se la giornata finisce durante una corsa lo schermo nero compare al ritorno nella base; non scorre durante il tutorial, gli avvisi e i menu.
 2. **Paga (B)**: comprare aiutante, cacciatore e venditore della carne → a fine giornata “Paga: -75 monete”. Con poche monete restano al lavoro 30 secondi “in attesa di paga” e sono pagati con le prime monete che arrivano; scaduti i 30 secondi vanno a casa (escono a piedi dal cancello) e compare l'avviso “Non c'erano abbastanza monete!”. Richiamo = una paga.
 3. **Menu del personale (C)**: pulsante con due figure sotto l'ingranaggio (compare con il primo lavoratore a pagamento); gioco in pausa mentre è aperto; righe alte e pulsanti grandi, facili da toccare dal telefono; Licenzia chiede “Sicuro?” (secondo tocco entro 3 secondi); Richiama/Assumi disabilitato se mancano le monete; Chiudi, Esc o tocco fuori chiudono; avviso “Il personale”.
@@ -67,9 +68,7 @@ Gruppo 6, com'è fatto: vedi README, “Avvisi delle novità”. Il sistema è i
 5. **Offline e vecchi salvataggi (E)**: `?offline=60` dà il guadagno di sempre ma senza paga, senza stanchezza e senza far avanzare la giornata; chi è licenziato o a casa non lavora da offline; un vecchio salvataggio (senza `giornata` e `personale`) parte da Giorno 1 con tutti al lavoro, senza errori; il testo di “Bentornato!” spiega che non c'è paga né stanchezza.
 6. **Cose già approvate che NON devono essere cambiate**: pagamenti da 1,5 s, cantieri, suoni dei lavori, svelamento: controllare solo che funzionino ancora come prima.
 
-**Come riprendere (prossima sessione):** 1) `git checkout bozza-gruppo8` (il lavoro è solo lì); 2) riaccendere il server di prova (`npx vite --host --port 5174`) e dare l'indirizzo qui sopra; 3) l'utente prova e dice cosa correggere (correzioni sullo stesso ramo); 4) dopo il suo ok: commit finale, unione a `main` (`git checkout main`, `git merge --ff-only bozza-gruppo8` se possibile, senza riscrivere la cronologia), `git push`, togliere “da provare” da README e piano; 5) poi decidere la proposta di durata dei lavori (non applicata) e solo dopo iniziare il Gruppo 9 (zona lavorazione legna: prima uno screenshot della mappa e una proposta di dove mettere le zone 9-11).
-
-Decisioni prese da sole durante il lavoro (da riguardare con l'utente): il venditore della legna (gratuito) si può stancare e si sveglia anche dal menu; il boscaiolo secondario licenziato sparisce con una nuvoletta (non cammina) e richiamato parte per un giro nuovo; l'aiutante o il cacciatore che escono riportano legna/carne; un addormentato licenziato esce dalla scena; “Cacciatore esperto” comprato con un cacciatore a casa non lo fa tornare; i clienti sono veloci (svelto/esperto) solo se il venditore della carne lavora; il tempo di lavoro per la stanchezza passa solo nella base; comandi di prova `?giornata=N` e `?stanchezza=N`.
+Decisioni prese da sole durante il lavoro: il venditore della legna (gratuito) si può stancare e si sveglia anche dal menu; il boscaiolo secondario licenziato sparisce con una nuvoletta (non cammina) e richiamato parte per un giro nuovo; l'aiutante o il cacciatore che escono riportano legna/carne; un addormentato licenziato esce dalla scena; “Cacciatore esperto” comprato con un cacciatore a casa non lo fa tornare; i clienti sono veloci (svelto/esperto) solo se il venditore della carne lavora; il tempo di lavoro per la stanchezza passa solo nella base; comandi di prova `?giornata=N` e `?stanchezza=N`.
 
 
 Valori proposti (tutti in un nuovo `CONFIG.giornata` / `CONFIG.personale`, facili da cambiare):
@@ -131,7 +130,7 @@ Versione definitiva della richiesta (2026-10-30, dopo la prima prova): **catasta
 1. L'utente prova il ramo (teli, pavimento, avvisi).
 2. ~~Scrivere la richiesta 5 (vedi progetto sotto), poi la 3~~: **fatto** (vedi sopra); l'utente le prova: fine lavori nella base, fine lavori durante una corsa (per provare: `?reset&ricco&cantieri=3`, cioè lavori 3 volte più lunghi: le mura di pietra durano 18 s; comprarle e partire subito per la corsa, restare in corsa almeno 20 s e tornare alla base), più cantieri insieme.
 3. ~~Dopo l'ok dell'utente: unire a `main`, `git push`~~: **fatto il 2026-10-31**.
-4. Decidere la proposta di durata dei lavori (tabella più sotto) e iniziare il Gruppo 8.
+4. Decidere la proposta di durata dei lavori (tabella più sotto). ~~Iniziare il Gruppo 8~~: **fatto, approvato il 2026-12-30**.
 
 **Progetto della richiesta 5 (approvato: “svelamento mostrato al ritorno”):**
 - I lavori avanzano già durante la corsa alla stessa velocità (solo tempo: `passa` chiamato da `lavoraDuranteLaCorsa` in `segheria.js`); si fermano solo con un avviso aperto o con il menu impostazioni.
