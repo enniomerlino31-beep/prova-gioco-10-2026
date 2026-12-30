@@ -5,6 +5,7 @@
 //    leggerissime e sfumature di bianco e azzurro chiaro
 //  - più lontano, verso la foresta, la neve si alza in dune morbide
 //  - piccoli mucchietti di neve sparsi fuori dalle mura
+//  - il sentiero della corsa: passa in una piccola valle tra le dune, senza mucchietti
 //  - un leggero scintillio: puntini che brillano per un attimo qua e là
 //  Tutto leggero per il telefono: due forme per il terreno, i mucchietti
 //  disegnati tutti insieme e lo scintillio in un colpo solo.
@@ -58,7 +59,8 @@ function fuoriZona(x, z) {
   return Math.hypot(dx, dz);
 }
 
-export function creaNeveATerra(scena) {
+// distanzaDalSentiero(x, z): metri dal sentiero che va nel bosco (vedi sentiero.js)
+export function creaNeveATerra(scena, distanzaDalSentiero) {
   // Dove si cammina: quadretti fitti, onde di pochi centimetri, sempre un po' sotto i piedi
   // (così personaggi, impronte e cerchi restano sopra la neve)
   const vicino = creaTerreno(
@@ -71,7 +73,7 @@ export function creaNeveATerra(scena) {
   // Tutto intorno, fino all'orizzonte: sotto la zona vicina resta nascosto; fuori si alza in dune morbide
   const lontano = creaTerreno(
     200, 200, 100, 100, 0,
-    (x, z) => -0.07 + Math.min(1, fuoriZona(x, z) / 6) * (0.15 + onde(x * 0.4, z * 0.4) * 0.3),
+    (x, z) => -0.07 + Math.min(1, fuoriZona(x, z) / 6) * (0.15 + onde(x * 0.4, z * 0.4) * 0.3) * THREE.MathUtils.smoothstep(distanzaDalSentiero(x, z), 3.2, 7),
     (x, z) => 0.3 + onde(x * 0.5, z * 0.5) * 0.7
   );
   scena.add(lontano);
@@ -91,7 +93,7 @@ export function creaNeveATerra(scena) {
     const raggio = 13 + Math.random() * 10;
     const x = Math.cos(angolo) * raggio * 1.15;
     const z = Math.sin(angolo) * raggio * 0.85;
-    if (Math.abs(x) < 4.5 && z < -7) continue; // il sentiero che esce dal cancello della corsa e la segheria
+    if (distanzaDalSentiero(x, z) < 2.6) continue; // il sentiero che esce dal cancello della corsa
     const largo = 0.35 + Math.random() * 0.8;
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
     m.compose(new THREE.Vector3(x, -0.04, z), q, new THREE.Vector3(largo, 0.1 + Math.random() * 0.2, largo * (0.6 + Math.random() * 0.5)));

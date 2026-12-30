@@ -39,6 +39,7 @@ export class MenuPersonale {
     const s = this.segheria;
     if (this.aperto || !s.attiva || s.avvisi.attivo || s.schermoNero) return;
     this.aperto = true;
+    s.personaleToccato(); // la prima volta: il pulsante smette di lampeggiare
     this.menu.classList.remove('nascosto');
     this.impostaPausa(true);
     this.disegna();

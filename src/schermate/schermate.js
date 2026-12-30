@@ -159,9 +159,11 @@ export class Schermate {
   }
 
   // Sotto l'ingranaggio: l'etichetta del giorno (solo nella base, dopo il tutorial)
-  mostraPersonaleHud(visibile, conPulsante = false) {
+  // lampeggia: il pulsante attira l'attenzione finché non viene toccato la prima volta
+  mostraPersonaleHud(visibile, conPulsante = false, lampeggia = false) {
     $('personale-hud').classList.toggle('nascosto', !visibile);
     $('pulsante-personale').classList.toggle('nascosto', !conPulsante);
+    $('pulsante-personale').classList.toggle('lampeggia', lampeggia);
   }
 
   // Il testo "Giorno N" e la barretta che si riempie (si scrive solo quando cambia qualcosa: nessun peso)

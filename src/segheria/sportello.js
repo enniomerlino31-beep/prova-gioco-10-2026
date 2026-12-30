@@ -16,7 +16,7 @@ import {
 } from '../modelli/sportello.js';
 import { geometriaTronco, materialiTronco } from '../modelli/carro.js';
 import { partiCarne } from '../modelli/carne.js';
-import { creaZonaATerra } from './catasta.js';
+import { creaZonaATerra, creaContatoreLegna } from './catasta.js';
 import { MAPPA } from './ambiente.js';
 
 export const ZONA_Z = DEPOSITO_Z - 1.2;  // dove si mette il boscaiolo per scaricare (davanti al deposito, verso l'interno)
@@ -75,6 +75,10 @@ export class Sportello {
       const tronchi = new THREE.InstancedMesh(geometriaTronco, materialiTronco, massimo);
       this.posti.forEach((p, i) => tronchi.setMatrixAt(i, m4.compose(p, sdraiato, scala)));
       this.istanze = [tronchi];
+      // quanta legna c'è, come sulla catasta grande
+      this.contatore = creaContatoreLegna();
+      this.contatore.sprite.position.set(0, 2.0, DEPOSITO_Z);
+      this.gruppo.add(this.contatore.sprite);
     } else {
       // Carne sul tavolo, 2 file da 4
       for (let i = 0; i < massimo; i++) {
@@ -157,5 +161,6 @@ export class Sportello {
 
   aggiornaGrafica() {
     for (const mesh of this.istanze) mesh.count = this.pezzi;
+    this.contatore?.imposta(String(Math.floor(this.quantita)));
   }
 }

@@ -3,7 +3,7 @@
 //  La PRIMA volta che compare una novità (il primo lupo, le prime mura rovinate, l'orso...):
 //   1. il gioco si ferma;
 //   2. la telecamera va con calma sulla novità;
-//   3. compare un riquadro con un titolo e una o due frasi semplici;
+//   3. compare un riquadro con un titolo e una o due frasi cortissime;
 //   4. un tocco chiude il riquadro, la telecamera torna sul boscaiolo (o sulla squadra) e il gioco riparte.
 //  Ogni avviso compare UNA VOLTA SOLA: è segnato come "visto" nel salvataggio (stato.avvisiVisti), anche
 //  quando si ricomincia dopo la caduta delle mura. Con ?avvisi nell'indirizzo (solo in locale) si rivedono tutti.
@@ -21,83 +21,83 @@
 import { CONFIG } from './config.js';
 import { suoni } from './motore/suoni.js';
 
-// I testi sono brevi e in italiano semplice. 'ritornoAssenza' non ha la telecamera: il suo testo compare dentro
+// I testi sono cortissimi e d’impatto: un titolo e al massimo due frasi brevi. I numeri si prendono da config.js. 'ritornoAssenza' non ha la telecamera: il suo testo compare dentro
 // la schermata "Bentornato!" (vedi Segheria.apriBentornato).
 export const AVVISI = {
   primoLupo: {
     titolo: 'Arrivano i lupi!',
-    testo: 'Gli arcieri delle torrette li fermano (puoi colpirli anche tu con l’ascia). La carne che lasciano a terra si raccoglie e, con il venditore della carne, si vende allo sportello.',
+    testo: 'Colpiscili con l’ascia e raccogli la carne.',
   },
   muraDanneggiate: {
-    titolo: 'Le mura sono danneggiate!',
-    testo: `Porta la legna nel grande cerchio verde al centro della base: con ${CONFIG.muraAllarme.legnaRiparazione} legna le mura tornano come nuove.`,
+    titolo: 'Le mura cedono!',
+    testo: `Porta ${CONFIG.muraAllarme.legnaRiparazione} legna nel cerchio verde.`,
   },
   lupoGigante: {
     titolo: 'Il lupo gigante!',
-    testo: 'È molto più forte dei lupi normali. Resisti con arcieri e ascia finché non viene abbattuto: lascia tanta carne.',
+    testo: 'È fortissimo. Difendi le mura!',
   },
   primaCorsa: {
-    titolo: 'Le porte!',
-    testo: 'Trascina il dito per muovere la squadra. Le porte azzurre la fanno crescere, quelle rosse tolgono boscaioli: evitale!',
+    titolo: 'Scegli la porta!',
+    testo: 'Azzurra: più boscaioli. Rossa: meno.',
   },
   orsoCorsa: {
     titolo: 'L’orso gigante!',
-    testo: 'Protegge la scalinata: per batterlo serve una squadra numerosa. Se vince lui, porti a casa solo la legna degli alberi.',
+    testo: 'Più siete, più è facile batterlo.',
   },
   scalinata: {
-    titolo: 'La scalinata!',
-    testo: 'Più gradini sale la squadra, più il bottino si moltiplica (fino a ×20). Ogni gradino fa restare indietro qualche boscaiolo.',
+    titolo: 'Sali più che puoi!',
+    testo: 'Ogni gradino aumenta il bottino.',
   },
   boscaioloSecondario: {
-    titolo: 'Il boscaiolo secondario',
-    testo: 'Fa le corse da solo e riporta la legna alla catasta, anche quando il gioco è chiuso. Il conto alla rovescia vicino al cancello dice quando torna.',
+    titolo: 'Un nuovo boscaiolo!',
+    testo: 'Porta legna da solo, anche a gioco chiuso.',
   },
   // --- Gruppo 7: nuova economia ---
   venditoreLegna: {
-    titolo: 'Il venditore della legna',
-    testo: 'È gratis: resta sul cerchio finché si riempie. Da allora i clienti comprano la legna dello sportello e ti pagano; senza di lui la legna si accumula soltanto.',
+    titolo: 'Assumi il venditore!',
+    testo: 'È gratis e vende la tua legna.',
   },
   primoCantiere: {
     titolo: 'Lavori in corso!',
-    testo: 'Pagato in un attimo! Le mura nuove e le torrette si costruiscono con i lavori: puntelli, travi, assi e infine i teli, con gli operai al lavoro. Alla fine i teli si alzano e compare il miglioramento. Nel frattempo tutto funziona come prima.',
+    testo: 'Tra poco sarà tutto pronto.',
   },
   aiutante: {
-    titolo: 'L’aiutante',
-    testo: 'Porta da solo la legna dalla catasta allo sportello, così tu puoi fare le corse. Ogni viaggio porta 15 unità di legna.',
+    titolo: 'Ecco l’aiutante!',
+    testo: 'Porta la legna allo sportello per te.',
   },
   pavimento: {
-    titolo: 'Il pavimento in pietra',
-    testo: 'Cambia solo l’aspetto della base: le lastre si sono allargate dal cerchio fino a coprire tutta la radura. Non ci sono lavori da aspettare: compare subito.',
+    titolo: 'Pavimento nuovo!',
+    testo: 'La tua base è più bella.',
   },
 
   legnaInEsaurimento: {
-    titolo: 'Legna in esaurimento!',
-    testo: 'Nella catasta restano meno di 10 pezzi (l’icona lampeggia): senza legna non hai niente da vendere. Fai una corsa per portarne di nuova.',
+    titolo: 'Poca legna!',
+    testo: 'Fai una corsa per prenderne altra.',
   },
   venditoreCarne: {
-    titolo: 'Il venditore della carne',
-    testo: 'Adesso la carne dei lupi si vende: i clienti la comprano allo sportello CARNE e ti pagano. Con i miglioramenti “svelto” ed “esperto” servono più in fretta.',
+    titolo: 'Ora vendi la carne!',
+    testo: 'Ci pensa lui, allo sportello CARNE.',
   },
   // --- Gruppo 8: giornata e personale ---
   giornata: {
-    titolo: 'Una nuova giornata!',
-    testo: 'Ogni giornata dura circa 4 minuti e mezzo. A fine giornata i lavoratori ricevono la paga: la paga parte da sola, con le tue monete.',
+    titolo: 'La giornata sta per finire!',
+    testo: 'La paga dei lavoratori parte da sola.',
   },
   personale: {
-    titolo: 'Il personale',
-    testo: 'In alto a sinistra c’è il pulsante del personale. Lì vedi i tuoi lavoratori, quanto costano ogni giorno e puoi licenziarli o richiamarli.',
+    titolo: 'La tua squadra!',
+    testo: 'Tocca il pulsante che lampeggia.',
   },
   pagaMancante: {
-    titolo: 'Non c’erano abbastanza monete!',
-    testo: 'Alcuni lavoratori non sono stati pagati e sono tornati a casa. Apri il pulsante del personale e richiamali: costa solo la paga di un giorno.',
+    titolo: 'Monete finite!',
+    testo: 'Chi non è pagato va a casa. Richiamalo dal menu.',
   },
   stanchezza: {
-    titolo: 'Un lavoratore è stanco!',
-    testo: 'Si è addormentato (Zzz). Toccalo o avvicinati per svegliarlo: finché dorme non lavora.',
+    titolo: 'Si è addormentato!',
+    testo: 'Toccalo per svegliarlo.',
   },
   ritornoAssenza: {
     titolo: 'Bentornato!',
-    testo: 'La tua segheria lavora anche quando il gioco è chiuso: il boscaiolo secondario porta la legna alla catasta e i venditori la vendono. Mentre sei via i lavoratori non si stancano e non ricevono la paga. Qui sotto vedi quanto hai guadagnato.',
+    testo: 'Ecco cosa hai guadagnato.',
   },
 };
 

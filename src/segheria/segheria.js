@@ -33,7 +33,7 @@ import { Cacciatore } from './cacciatore.js';
 import { Venditore, postoVenditore } from './venditore.js';
 import { Torrette } from './torrette.js';
 import { Tutorial } from './tutorial.js';
-import { Mura, SUONO_MATERIALE } from './mura.js';
+import { Mura } from './mura.js';
 import { BancoCacciatore } from './banco.js';
 import { BoscaioloSecondario, durataGiro } from './secondario.js';
 import { lavoroOffline, secondiDiAssenza } from './offline.js';
@@ -84,6 +84,8 @@ function togliDallIndirizzo(nome) {
 
 // ---------------- LUPI ----------------
 const DISTANZA_PREPARA_CORSA = 5; // a questa distanza dal cerchio CORSA (metri) la corsa comincia a prepararsi
+const PULSANTE_TOCCATO = 'pulsantePersonaleToccato'; // segnato tra gli avvisi visti quando il pulsante del personale è stato toccato
+const FUGA = { velocita: 6, fine: 27, svanisceIn: 3 }; // i lupi che scappano dal gigante: metri al secondo, a che distanza dal centro spariscono, negli ultimi metri si rimpiccioliscono
 const LUPI_NORMALI = 12;  // lupi normali che possono esserci al massimo (più il lupo gigante)
 const SCALA_LUPO = 0.72;  // grandezza dei lupi intorno alla base
 const VERDE = 0x6fe17d;
@@ -478,12 +480,24 @@ export class Segheria {
   aggiornaHudGiornata() {
     const visibile = this.attiva && this.tutorial.finito;
     const pulsante = visibile && this.personale.ciSono; // il pulsante del personale c'è solo con almeno un lavoratore a pagamento
-    if (visibile !== this.hudGiornoVisibile || pulsante !== this.hudPulsante) {
+    // lampeggia da quando compare il suo avviso a quando viene toccato la prima volta (vedi personaleToccato)
+    const lampeggia = pulsante && this.avvisi.visto('personale') && !this.avvisi.visto(PULSANTE_TOCCATO);
+    if (visibile !== this.hudGiornoVisibile || pulsante !== this.hudPulsante || lampeggia !== this.hudLampeggia) {
+      this.hudLampeggia = lampeggia;
       this.hudGiornoVisibile = visibile;
       this.hudPulsante = pulsante;
-      this.schermate.mostraPersonaleHud(visibile, pulsante);
+      this.schermate.mostraPersonaleHud(visibile, pulsante, lampeggia);
     }
     if (visibile) this.schermate.aggiornaGiorno(this.giornata.giorno, this.giornata.frazione);
+  }
+
+  // Il pulsante del personale è stato toccato: smette di lampeggiare per sempre (si ricorda insieme agli avvisi visti, così resta
+  // anche ricominciando dopo la caduta delle mura)
+  personaleToccato() {
+    if (this.avvisi.visto(PULSANTE_TOCCATO)) return;
+    this.avvisi.segna(PULSANTE_TOCCATO);
+    this.salvaOra();
+    this.aggiornaHudGiornata();
   }
 
   // Un cantiere finisce mentre si corre: il miglioramento diventa effettivo subito (dati e disegno, senza animazione, senza suoni
@@ -508,10 +522,13 @@ export class Segheria {
       const azione = () => {
         cantiere.svela();
         this.svelamenti.push(cantiere);
+        this.suonoFineLavori();
       };
       return { punto: cantiere.centro.clone(), zoom: this.zoomCantiere(cantiere), sempre: true, sosta: DURATA_SVELAMENTO_MASSIMA + 0.2, punti: cantiere.punti, azione, senzaTesto: true };
     });
     this.regia = { tappe, indice: 0, tempo: 0, nome: 'Cantiere' };
+    // se intanto è finita la giornata, i teli aspettano che lo schermo nero se ne sia andato
+    if (this.giornoInSospeso) this.regia.tempo = -(CONFIG.giornata.nero.entrata + CONFIG.giornata.nero.fermo);
   }
 
   // Il bottino della corsa vinta finisce nella catasta (la legna) e sul tavolo dello sportello CARNE (la carne),
@@ -645,6 +662,7 @@ export class Segheria {
     lupo.velocita = velocita;
     lupo.vita = lupo.gigante ? CONFIG.lupoGigante.vita : debole ? CONFIG.segheria.lupiDeboli.vita : CONFIG.segheria.hpLupo;
     lupo.vivo = true;
+    lupo.inFuga = false;
     lupo.generazione += 1;
     lupo.hp = lupo.vita;
     lupo.flash = 0;
@@ -669,7 +687,7 @@ export class Segheria {
   // fronte: il nome del fronte (deboli, sinistra o destra); opzioni: come in sveglia
   arrivaGruppo(quanti, fronte, opzioni = {}) {
     const partenza = this.partenzaLupi(this.fronti[fronte].lato);
-    const lupi = this.lupiBase.filter((lupo) => !lupo.vivo && !lupo.gigante).slice(0, quanti);
+    const lupi = this.lupiBase.filter((lupo) => !lupo.vivo && !lupo.inFuga && !lupo.gigante).slice(0, quanti);
     lupi.forEach((lupo, i) => {
       const angolo = (i / lupi.length) * Math.PI * 2 + Math.random();
       const distanza = lupi.length > 1 ? 1.1 : 0;
@@ -694,7 +712,7 @@ export class Segheria {
     let vivi = this.lupiBase.filter((lupo) => lupo.vivo && !lupo.gigante).length;
     for (const lupo of this.lupiBase) {
       if (vivi >= this.provaLupi) break;
-      if (lupo.vivo || lupo.gigante) continue;
+      if (lupo.vivo || lupo.inFuga || lupo.gigante) continue;
       const partenza = this.partenzaLupi(0);
       this.sveglia(lupo, partenza.x + (Math.random() - 0.5) * 2, partenza.z + (Math.random() - 0.5) * 2);
       vivi += 1;
@@ -741,6 +759,7 @@ export class Segheria {
     const gigante = this.lupoGigante;
     const partenza = this.partenzaLupi(this.frontiAperti().destra ? 0 : -1);
     this.sveglia(gigante, partenza.x, partenza.z, { fronte: 'gigante' });
+    for (const lupo of this.lupiBase) if (lupo.vivo && !lupo.gigante) this.scappa(lupo);
     this.effetti.sbuffo(partenza.x, 0.5, partenza.z, 0xf4f8ff, 20, 4);
     const punto = new THREE.Vector3(partenza.x, 0, partenza.z);
     const conTelecamera = !this.visibile(punto); // se si vede già bene la telecamera non si muove
@@ -754,6 +773,36 @@ export class Segheria {
     gigante.fermoPer = viaggio + G.ululato; // fermo (a ululare) finché la telecamera non ha finito di guardarlo
     gigante.modello.anim.ululato = 0;
     this.attesaAvvisoGigante = viaggio;
+  }
+
+  // Arriva il gigante e un lupo normale ha paura: scappa dritto nella foresta. Non è più "vivo" (nessuno lo colpisce più, non morde,
+  // non lascia carne): lo muove aggiornaFuga finché sparisce tra gli abeti
+  scappa(lupo) {
+    lupo.vivo = false;
+    lupo.inFuga = true;
+    lupo.generazione += 1; // frecce e colpi già partiti lo mancano
+    lupo.flash = 0;
+    lupo.barra.gruppo.visible = false;
+    for (const materiale of lupo.materiali) materiale.emissive?.setScalar(0);
+    const distanza = Math.hypot(lupo.x, lupo.z) || 1;
+    lupo.obiettivo = { x: (lupo.x / distanza) * FUGA.fine, z: (lupo.z / distanza) * FUGA.fine }; // via dal centro: non attraversa le mura
+  }
+
+  aggiornaFuga(lupo, dt) {
+    const dx = lupo.obiettivo.x - lupo.x;
+    const dz = lupo.obiettivo.z - lupo.z;
+    const manca = Math.hypot(dx, dz);
+    const passo = FUGA.velocita * dt;
+    if (manca <= passo) {
+      lupo.inFuga = false;
+      lupo.gruppo.visible = false;
+      lupo.gruppo.scale.setScalar(SCALA_LUPO);
+      return;
+    }
+    lupo.x += (dx / manca) * passo;
+    lupo.z += (dz / manca) * passo;
+    this.animaLupo(lupo, dt, FUGA.velocita, false);
+    lupo.gruppo.scale.setScalar(SCALA_LUPO * Math.min(1, manca / FUGA.svanisceIn)); // negli ultimi metri sparisce tra gli alberi
   }
 
   // Un palo a caso tra i più vicini al lupo: il lupo ci va davanti, dal lato esterno delle mura
@@ -789,14 +838,15 @@ export class Segheria {
     // Poi pochi lupi deboli; ogni torretta apre un lato da cui arrivano lupi normali, sempre di più:
     // così la difficoltà cresce insieme alle difese.
     const aperti = this.inFesta ? {} : this.frontiAperti();
+    // Finché c'è il lupo gigante non ne arrivano altri (e il conto dei fronti si ferma).
     for (const [nome, fronte] of Object.entries(this.fronti)) {
-      if (!aperti[nome]) continue;
+      if (!aperti[nome] || this.lupoGigante.vivo) continue;
       fronte.tempo += dt;
       fronte.prossimo -= dt;
       if (fronte.prossimo <= 0) fronte.prossimo = nome === 'deboli' ? this.arrivaDebole() : this.arrivaDalLato(nome, fronte);
     }
     // il lupo gigante, ogni 2-3 minuti dopo la prima torretta (uno solo alla volta: se c'è ancora, il prossimo aspetta)
-    if (this.provaLupi > 0 && !this.inFesta) this.tieniLupiDiProva();
+    if (this.provaLupi > 0 && !this.inFesta && !this.lupoGigante.vivo) this.tieniLupiDiProva();
     if (aperti.sinistra || this.provaGigante) this.prossimoGigante -= dt;
     if (this.prossimoGigante <= 0) {
       if (this.lupoGigante.vivo) {
@@ -818,6 +868,7 @@ export class Segheria {
 
     const pos = this.giocatore.posizione;
     for (const lupo of this.lupiBase) {
+      if (lupo.inFuga) this.aggiornaFuga(lupo, dt);
       if (!lupo.vivo) continue;
       lupo.flash = Math.max(0, lupo.flash - dt * 2.5);
       // appena colpito lampeggia di bianco: si accende e si spegne tre volte
@@ -1081,8 +1132,38 @@ export class Segheria {
     const durata = Math.max(1, livello.cantiere * CONFIG.cantieri.ognuno);
     this.effetti.testo(x, 2.2, z, 'Pagato! Lavori in corso', 'buono');
     this.avviaCantiere(nomeCerchio, durata, durata, true);
+    this.mostraInizioLavori(this.cantieri.find((voce) => voce.cerchio === nomeCerchio)?.cantiere);
     this.completaTutorial('miglioramento');
     this.salvaOra();
+  }
+
+  // Appena pagato, la telecamera va a vedere il cantiere che spunta e poi torna sul boscaiolo.
+  // La primissima volta, quando è arrivata, compare l'avviso "Lavori in corso!" (che pensa lui a riportarla indietro).
+  mostraInizioLavori(cantiere) {
+    if (!cantiere) return;
+    const azione = () => {
+      if (this.muraCadute || this.avvisi.visto('primoCantiere') || this.regia.tappe.length > 1) return;
+      this.regia = null;
+      this.controllaAvvisi('primoCantiere');
+    };
+    this.mostraTappe([{ punto: cantiere.centro.clone(), zoom: this.zoomCantiere(cantiere), sempre: true, sosta: CONFIG.regia.sosta, punti: cantiere.punti, azione, senzaTesto: true }], 'Cantiere');
+  }
+
+  // La telecamera va a vedere queste tappe; se sta già facendo un giro, vanno in coda (anche se stava già tornando sul boscaiolo)
+  mostraTappe(tappe, nome) {
+    const r = this.regia;
+    if (!r) {
+      this.regia = { tappe, indice: 0, tempo: 0, nome };
+      return;
+    }
+    if (r.indice >= r.tappe.length) r.tempo = 0;
+    r.tappe.push(...tappe);
+  }
+
+  // La fine dei lavori si sente: un "ta-dà!" di ottoni e un gruppo di persone che esulta
+  suonoFineLavori() {
+    suoni.suona('fineLavori');
+    suoni.suona('fineLavoriCoro', { ritardo: 0.25 });
   }
 
   // Dove sta il cantiere di un livello: sulla cosa migliorata. Mura: la palizzata avvolta dai teli; torretta: sulle torri nuove
@@ -1117,9 +1198,9 @@ export class Segheria {
     this.cantieri.push({ cerchio: nomeCerchio, cantiere });
   }
 
-  // A ogni fotogramma i cantieri vanno avanti. Finiti i lavori (barra piena): se serve la telecamera va a guardare, e quando è
+  // A ogni fotogramma i cantieri vanno avanti. Finiti i lavori (barra piena) la telecamera va a guardare, e quando è
   // arrivata partono INSIEME i teli che si alzano e, dopo l'attimo in cui il primo telo comincia a salire, il miglioramento vero
-  // (vedi iniziaFinale e finisceCantiere). Se la telecamera è occupata o si vede già tutto, parte subito, ma sempre insieme.
+  // (vedi iniziaFinale e finisceCantiere). Se la telecamera è occupata, ci va appena ha finito.
   aggiornaCantieri(dt) {
     for (const voce of [...this.cantieri]) {
       voce.cantiere.aggiorna(dt);
@@ -1146,18 +1227,12 @@ export class Segheria {
       voce.fase = 'svela';
       cantiere.svela(); // operai che esultano e se ne vanno, teli che si alzano
     };
-    // mura e pavimento: la telecamera va sempre a vederli; le torrette solo se non si vedono già tutte
-    const sempre = cantiere.tipo !== 'torre';
-    const visto = cantiere.punti.every((punto) => this.visibile(punto));
-    if (!this.regia && !this.inFesta && (sempre || !visto)) {
-      // la telecamera arriva e SOLO ALLORA parte tutto: così il miglioramento non aspetta il viaggio della telecamera mentre i teli già salgono
-      this.regia = {
-        tappe: [{ punto: cantiere.centro.clone(), zoom: this.zoomCantiere(cantiere), sempre: true, sosta: DURATA_SVELAMENTO_MASSIMA + 0.2, punti: cantiere.punti, azione: parti, senzaTesto: true }],
-        indice: 0, tempo: 0, nome: voce.cantiere.tipo,
-      };
-    } else {
+    if (this.inFesta) {
       parti();
+      return;
     }
+    // la telecamera va sempre a vedere il risultato (se è occupata, subito dopo): arriva e SOLO ALLORA i teli si alzano
+    this.mostraTappe([{ punto: cantiere.centro.clone(), zoom: this.zoomCantiere(cantiere), sempre: true, sosta: DURATA_SVELAMENTO_MASSIMA + 0.2, punti: cantiere.punti, azione: parti, senzaTesto: true }], cantiere.tipo);
   }
 
   // Il primo telo comincia ad alzarsi: ADESSO il miglioramento diventa effettivo (mura più forti, torrette attive, pavimento nuovo...).
@@ -1201,7 +1276,8 @@ export class Segheria {
     }
     this.effetti.testo(x, 2.2, z, `${livello.nome}!`, 'buono');
     if (!(nomeCerchio in PAVIMENTI)) this.effetti.sbuffo(x, 0.4, z, 0x9be37a, 24, 3.5); // il pavimento ha il suo effetto, più sobrio
-    suoni.suona('acquisto');
+    if (daCantiere) this.suonoFineLavori();
+    else suoni.suona('acquisto');
     const tappe = this.tappeDelMiglioramento(nome, livello);
     if (daCantiere) {
       for (const tappa of tappe) if (!tappa.extra) tappa.azione(); // il miglioramento vero: tutto insieme, adesso
@@ -1209,11 +1285,7 @@ export class Segheria {
     const altre = daCantiere ? tappe.filter((tappa) => tappa.extra) : tappe;
     const daMostrare = altre.filter((tappa) => tappa.sempre || !tappa.punti.every((punto) => this.visibile(punto)));
     for (const tappa of altre) if (!daMostrare.includes(tappa)) tappa.azione();
-    if (daMostrare.length > 0) {
-      // se la telecamera sta già facendo il giro (quello del cantiere), le tappe in più vanno in coda
-      if (this.regia) this.regia.tappe.push(...daMostrare);
-      else this.regia = { tappe: daMostrare, indice: 0, tempo: 0, nome: livello.nome };
-    }
+    if (daMostrare.length > 0) this.mostraTappe(daMostrare, livello.nome); // se la telecamera sta già facendo il giro (quello del cantiere) vanno in coda
     this.salvaOra();
   }
 
@@ -1401,7 +1473,6 @@ export class Segheria {
   // La riparazione non ha bisogno di niente: si legge il suo livello a ogni fotogramma.
   ripristinaMiglioramenti() {
     this.mura.applicaLivello(this.livelli.mura, false);
-    this.ambiente.casa.userData.imposta(this.livelli.mura, false);
     this.aiutante = this.livelli.aiutante > 0 && this.personale.lavora('aiutante') ? this.creaAiutante(false) : null;
     this.secondario = this.livelli.boscaioloSecondario > 0 && this.personale.lavora('secondario') ? this.creaSecondario(this.stato.secondarioMancano, false) : null;
     this.torrette.imposta(this.livelli.torretta);
@@ -1652,27 +1723,13 @@ export class Segheria {
 
   // ---------------- OGNI FOTOGRAMMA ----------------
 
-  // La segheria prende il materiale delle mura quando l'onda del miglioramento le passa vicino (come le torrette)
-  aggiornaCasa() {
-    const casa = this.ambiente.casa.userData;
-    if (casa.livello === this.mura.livello || !this.mura.ondaArrivata(MAPPA.casa.x, MAPPA.casa.z)) return;
-    const conAnimazione = this.mura.onda !== null;
-    casa.imposta(this.mura.livello, conAnimazione);
-    if (!conAnimazione) return;
-    const { x, z } = MAPPA.casa;
-    for (const dx of [-2.5, 1, 4.5]) this.effetti.sbuffo(x + dx, 0.4, z, this.mura.livello >= 2 ? 0x8b939e : 0x9aa2ad, 14, 3);
-    if (this.mura.livello >= 2) this.effetti.scintille(x + 3, 2, z + 1, 0xfff3b0, 10, 2);
-    suoni.suona(SUONO_MATERIALE[this.mura.livello]);
-    suoni.suona(SUONO_MATERIALE[this.mura.livello], { ritardo: 0.35, volume: 0.8 });
-  }
-
-
   // ---------------- AVVISI DELLE NOVITÀ ----------------
 
   // La prima volta che compare una novità si chiede l'avviso (vedi src/avvisi.js): parte da solo appena si può, cioè quando
   // la telecamera non sta mostrando altro e non ci sono schermate aperte. Il gioco si ferma, la telecamera va sulla novità
   // e compare il riquadro; per aggiungere un avviso basta una riga in più qui sotto (e il testo in avvisi.js).
-  controllaAvvisi() {
+  // solo: il nome dell'unico avviso da controllare (null = tutti)
+  controllaAvvisi(solo = null) {
     const avvisi = this.avvisi;
     if (avvisi.attivo || this.regia || this.inFesta || this.schermoNero || !this.tutorial.finito || this.stato.bentornato) return;
     const lupoNormale = this.lupiBase.find((lupo) => lupo.vivo && !lupo.gigante);
@@ -1693,8 +1750,9 @@ export class Segheria {
       ['aiutante', !!this.aiutante, this.catasta.posizione, 0.85],
       ['venditoreCarne', !!venditoreCarne, postoVenditore(this.sportelli.carne), 1],
       ['pavimento', this.livelli.pavimentoPietra > 0 && this.pavimento.finito, { x: 0, z: 0 }, 1.5],
-      // Gruppo 8: dopo il primo schermo nero di fine giornata (la telecamera resta sul boscaiolo)
-      ['giornata', this.giornata.giorno > 1, this.giocatore.posizione, 1],
+      // Gruppo 8: verso la fine della prima giornata, prima dello schermo nero (la telecamera resta sul boscaiolo). Se in quel
+      // momento si era in corsa e la giornata è già finita, compare verso la fine della giornata dopo
+      ['giornata', this.giornata.frazione >= CONFIG.giornata.avvisoA, this.giocatore.posizione, 1],
       // il primo lavoratore a pagamento è al suo posto: compare il pulsante del personale; e chi non è stato pagato in tempo
       ['personale', LAVORATORI.some((chiave) => this.personale.oggetto(chiave)), this.giocatore.posizione, 1],
       ['pagaMancante', this.personale.elenco().some((voce) => voce.stato === 'casa'), this.giocatore.posizione, 1],
@@ -1711,7 +1769,7 @@ export class Segheria {
       allaChiusura: () => { this.joystick.attivo = this.attiva; },
     };
     for (const [nome, presente, dove, zoom] of candidati) {
-      if (presente && avvisi.chiedi(nome, { ...comune, punto: new THREE.Vector3(dove.x, 0, dove.z), zoom })) return;
+      if (presente && (!solo || nome === solo) && avvisi.chiedi(nome, { ...comune, punto: new THREE.Vector3(dove.x, 0, dove.z), zoom })) return;
     }
   }
 
@@ -1726,6 +1784,7 @@ export class Segheria {
 
   // Il gioco è fermo: la telecamera va sulla novità (o torna sul boscaiolo) e aspetta il tocco che chiude il riquadro
   aggiornaAvviso(dt) {
+    this.aggiornaHudGiornata(); // il pulsante del personale comincia a lampeggiare insieme al suo avviso
     this.avvisi.aggiorna(dt, (punto, zoom, passo, morbidezza) => {
       if (punto) {
         // la telecamera guarda un po' più in basso del punto, così la novità sta nella parte alta dello schermo, sopra il riquadro
@@ -1769,7 +1828,6 @@ export class Segheria {
       return;
     }
     this.torrette.aggiorna(dt, this.lupiBase, (lupo, danno) => this.colpisciLupo(lupo, danno));
-    this.aggiornaCasa();
     this.riparaMura(dt);
     this.mura.aggiorna(dt);
     this.schermate.aggiornaMura(this.mura.ratio);
@@ -1834,7 +1892,7 @@ export class Segheria {
     this.clienti.aggiorna(dt);
     this.effetti.aggiorna(dt);
     if (!this.tutorial.finito) {
-      // il cerchio DIFESA (le mura di pietra) si accende (con un saltello) quando arriva il passaggio "Compra le mura di pietra!"
+      // il cerchio DIFESA (le mura di pietra) si accende (con un saltello) quando arriva il passaggio "Compra le mura!"
       this.cerchi.difesa.spegni(this.tutorial.passo < 2);
       this.tutorial.aggiorna(dt, this.bersaglioTutorial());
     }

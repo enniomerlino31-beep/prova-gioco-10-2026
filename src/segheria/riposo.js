@@ -9,7 +9,8 @@
 //   - avvicinandosi (il boscaiolo a meno di raggioRisveglio metri),
 //   - dal menu del personale (pulsante "Sveglia"),
 //   - da solo all'inizio della giornata dopo (a fine giornata si svegliano tutti).
-//  Il risveglio: un saltello con un "!" e una nuvoletta. Il tempo di lavoro passa solo nella base (Segheria.aggiorna). Un solo disegno
+//  Il risveglio: un salto di spavento con le braccia in aria, un "!" e una nuvoletta; poi, per CONFIG.personale.stanchezza.imbarazzo
+//  secondi in tutto, resta fermo con la faccia rossa per l'imbarazzo ("imbarazzato") e infine torna al lavoro. Il tempo di lavoro passa solo nella base (Segheria.aggiorna). Un solo disegno
 //  "Zzz" (uno sprite) per tutti: nessun peso per il telefono. Da offline nessuno si stanca.
 //  Ogni lavoratore (Aiutante, Cacciatore, Venditore) controlla "dorme" all'inizio del suo aggiorna e, se dorme, non fa niente.
 // =====================================================================
@@ -40,12 +41,25 @@ function creaTexture() {
   return texture;
 }
 
+// Il rossore: una sfera rossa trasparente appena più grande del viso (misure della testa: vedi modelli/boscaiolo.js). Barba, naso, occhi
+// e berretto sporgono e restano come sono. Il colore del viso non si può cambiare: il modello è unito e uguale per tutti i boscaioli.
+const FORMA_VISO = new THREE.SphereGeometry(1, 18, 14);
+function creaRossore() {
+  const rossore = new THREE.Mesh(FORMA_VISO, new THREE.MeshLambertMaterial({ color: 0xff1f12, emissive: 0x7a0800, transparent: true, opacity: 0, depthWrite: false }));
+  rossore.position.set(0, 1.0, -0.004);
+  rossore.scale.set(0.243, 0.233, 0.233);
+  return rossore;
+}
+
+const SALTO = 0.55; // secondi del salto di spavento
+
 const dueNumeri = ([a, b]) => a + Math.random() * (b - a);
 
 export class Riposo {
   constructor(base, contenitore) {
     this.base = base;
     this.dormiente = null; // { chiave, oggetto }: chi dorme adesso (al massimo uno)
+    this.svegliati = []; // chi si è appena svegliato: { oggetto, tempo, rossore } (salto e faccia rossa)
     this.tempo = 0;
     this.zzz = new THREE.Sprite(new THREE.SpriteMaterial({ map: creaTexture(), transparent: true, depthWrite: false }));
     this.zzz.scale.set(1.1, 0.55, 1);
@@ -73,10 +87,11 @@ export class Riposo {
   // Da chiamare a ogni fotogramma nella base
   aggiorna(dt) {
     this.tempo += dt;
+    for (const voce of [...this.svegliati]) this.aggiornaRisveglio(voce, dt);
     const S = CONFIG.personale.stanchezza;
     for (const [chiave, o] of this.lavoratori()) {
       const r = (o.riposo ??= { lavoro: dueNumeri(S.lavoro), sbadiglio: 0, stanco: false });
-      if (o.dorme) continue;
+      if (o.dorme || o.imbarazzato) continue;
       if (!r.stanco) {
         r.lavoro -= dt;
         if (r.lavoro > 0 || this.dormiente) continue; // mai più di uno addormentato (e nemmeno stanco) alla volta
@@ -137,13 +152,12 @@ export class Riposo {
     if (!d || (chiave && d.chiave !== chiave)) return false;
     const o = d.oggetto;
     o.dorme = false;
+    o.imbarazzato = true; // finché non gli passa resta fermo: la posa la decide aggiornaRisveglio
     this.dormiente = null;
     this.zzz.visible = false;
-    const { molla, perni } = o.modello.userData;
-    molla.rotation.set(0, 0, 0);
-    molla.position.y = 0;
-    molla.scale.set(1, 1, 1);
-    perni.braccioSx.rotation.x = perni.braccioDx.rotation.x = 0;
+    const rossore = creaRossore();
+    o.modello.userData.perni.corpo.add(rossore);
+    this.svegliati.push({ oggetto: o, tempo: 0, rossore });
     o.riposo = { lavoro: dueNumeri(CONFIG.personale.stanchezza.lavoro), sbadiglio: 0, stanco: false };
     const { x, z } = o.modello.position;
     this.base.effetti.testo(x, 2.1, z, '!', 'buono');
@@ -152,8 +166,47 @@ export class Riposo {
     return true;
   }
 
+  // Appena svegliato: salta in aria con le braccia alzate, poi resta un attimo a testa bassa, tutto rosso, e torna al lavoro
+  aggiornaRisveglio(voce, dt) {
+    const { oggetto: o, rossore } = voce;
+    const durata = CONFIG.personale.stanchezza.imbarazzo;
+    voce.tempo += dt;
+    if (voce.tempo >= durata) {
+      this.finisceRisveglio(voce);
+      return;
+    }
+    const { molla, perni } = o.modello.userData;
+    const k = Math.min(1, voce.tempo / SALTO);
+    const salto = Math.sin(k * Math.PI);
+    const dopo = THREE.MathUtils.smoothstep(voce.tempo, SALTO, SALTO + 0.3) * (1 - THREE.MathUtils.smoothstep(voce.tempo, durata - 0.25, durata));
+    molla.position.y = salto * 0.62;
+    molla.rotation.set(-0.12 * dopo, 0, Math.sin(voce.tempo * 9) * 0.05 * dopo); // si dondola, imbarazzato
+    molla.scale.set(1 - salto * 0.06, 1 + salto * 0.14, 1 - salto * 0.06);
+    perni.braccioSx.rotation.x = perni.braccioDx.rotation.x = 2.7 * salto + 0.25 * dopo;
+    perni.gambaSx.rotation.x = 0.5 * salto;
+    perni.gambaDx.rotation.x = -0.5 * salto;
+    // arrossisce di colpo e torna normale piano piano
+    rossore.material.opacity = 0.72 * Math.min(1, voce.tempo / 0.15) * (1 - THREE.MathUtils.smoothstep(voce.tempo, durata - 0.5, durata));
+  }
+
+  // Gli è passata: via il rossore, posa normale, si torna al lavoro
+  finisceRisveglio(voce) {
+    const { oggetto: o, rossore } = voce;
+    this.svegliati.splice(this.svegliati.indexOf(voce), 1);
+    rossore.removeFromParent();
+    rossore.material.dispose();
+    o.imbarazzato = false;
+    const { molla, perni } = o.modello.userData;
+    molla.rotation.set(0, 0, 0);
+    molla.position.y = 0;
+    molla.scale.set(1, 1, 1);
+    for (const nome of ['braccioSx', 'braccioDx', 'gambaSx', 'gambaDx']) perni[nome].rotation.x = 0;
+  }
+
   // Un lavoratore sparisce dalla scena (licenziato, a casa): se dormiva, il suo sonno finisce
   perso(oggetto) {
+    const voce = this.svegliati.find((v) => v.oggetto === oggetto);
+    if (voce) this.finisceRisveglio(voce);
     if (this.dormiente?.oggetto === oggetto) {
       this.dormiente = null;
       this.zzz.visible = false;

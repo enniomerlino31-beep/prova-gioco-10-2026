@@ -1,7 +1,7 @@
 // =====================================================================
 //  AMBIENTE DELLA SEGHERIA
 //  La radura innevata in alta montagna: terreno, abeti tutt'intorno,
-//  montagne sullo sfondo, la casa-segheria, luci, neve e telecamera.
+//  montagne sullo sfondo, il sentiero nel bosco, luci, neve e telecamera.
 //  Qui c'è anche la "mappa": dove stanno mura, sportelli, catasta, cancello...
 //  Vista dall'alto e un po' da dietro, come nei giochi "idle arcade".
 // =====================================================================
@@ -9,12 +9,12 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { creaAbetiIstanziati } from '../modelli/albero.js';
-import { creaSegheria } from '../modelli/segheria.js';
 import { tinta, matrice } from '../modelli/materiali.js';
 import { MEZZO_INGOMBRO } from '../modelli/sportello.js';
 import { creaNeve } from '../motore/scena.js';
 import { MEZZO_INGOMBRO_CANCELLO } from './cancello.js';
 import { creaNeveATerra } from './neveATerra.js';
+import { creaSentiero, distanzaDalSentiero, abetiDelSentiero } from './sentiero.js';
 
 const COLORE_CIELO = 0xbfe3f7;
 export const R_PALO = 0.24;    // raggio alla base di ogni palo verticale della palizzata
@@ -75,12 +75,12 @@ export const MAPPA = {
     pavimentoPietra: sotto(new THREE.Vector3(0, 0, -3.45)),
   },
   // La strada del boscaiolo secondario, dalla catasta (dove scarica la legna, accanto al cerchio della
-  // catasta) al cancello della corsa e poi nella foresta, girando attorno alla segheria
+  // catasta) al cancello della corsa e poi nella foresta, girando a sinistra del sentiero
   giroSecondario: [
     new THREE.Vector3(-COLONNA + 1.5, 0, -2.2), // accanto alla catasta
     new THREE.Vector3(0, 0, -6.2),              // davanti al cancello della corsa, dentro la base
     new THREE.Vector3(0, 0, -9.0),              // appena fuori dal cancello, sul sentiero
-    new THREE.Vector3(-5.5, 0, -9.8),           // lungo le mura, a sinistra della segheria
+    new THREE.Vector3(-5.5, 0, -9.8),           // lungo le mura, a sinistra del sentiero
     new THREE.Vector3(-10, 0, -19.5),           // tra gli abeti, dove sparisce
   ],
   // Il grande cerchio verde dove si porta la legna per riparare le mura (compare sotto il 25% della vita), esattamente al
@@ -92,7 +92,7 @@ export const MAPPA = {
   torri: TORRI,
   // Tre cancelli (il punto è il centro del varco, sulla linea delle mura)
   cancelli: {
-    corsa: new THREE.Vector3(0, 0, MURA.fondo),              // in alto al centro, davanti alla segheria: per partire per una corsa
+    corsa: new THREE.Vector3(0, 0, MURA.fondo),              // in alto al centro, davanti al sentiero nel bosco: per partire per una corsa
     foresta: new THREE.Vector3(MURA.sinistra, 0, META_LATO), // al centro del lato sinistro: per uscire nella foresta
     destra: new THREE.Vector3(MURA.destra, 0, META_LATO),    // al centro del lato destro (lo usa anche il cacciatore)
   },
@@ -103,7 +103,6 @@ export const MAPPA = {
   },
   // I clienti arrivano dal basso, si mettono in fila davanti al loro sportello e se ne vanno di nuovo in basso
   ingressoClienti: new THREE.Vector3(0, 0, 16),
-  casa: new THREE.Vector3(0, 0, -12.5), // la segheria, fuori dal cancello della corsa
 };
 
 // Da che parte è "fuori" per un punto sulla linea delle mura (es. un cancello): { x, z }
@@ -130,7 +129,7 @@ export function creaAmbiente() {
   scena.add(sole, sole.target);
 
   // --- Terreno innevato, anche dentro la base (onde leggere, mucchietti, scintillio: vedi neveATerra.js) ---
-  const neveATerra = creaNeveATerra(scena);
+  const neveATerra = creaNeveATerra(scena, distanzaDalSentiero);
 
   // --- Palizzata continua attorno a tutta la base ---
   // Solo pali verticali grossi, quasi attaccati. Qui ci sono solo i "dati" (dove sta ogni palo, ogni fila):
@@ -182,21 +181,26 @@ export function creaAmbiente() {
   for (const [a, b] of tratti(M.fondo + PASSO_PALI, M.fronte - PASSO_PALI, varchiCancelli({ x: 1, z: 0 }))) filaDiPali(M.destra, a, M.destra, b, { x: 1, z: 0 });
   const palizzata = { pali, collegamenti, file };
 
-  // Sentiero che esce dal cancello della corsa e arriva alla segheria
-  const sentiero = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.4), tinta(0xbfcfe2));
-  sentiero.rotation.x = -Math.PI / 2;
-  sentiero.position.set(MAPPA.cancelli.corsa.x, -0.005, MAPPA.cancelli.corsa.z - 1.7);
-  sentiero.receiveShadow = true;
-  scena.add(sentiero);
+  // Il sentiero che esce dal cancello della corsa e va nel bosco (vedi sentiero.js)
+  scena.add(creaSentiero());
 
   // --- Foresta molto più grande e più densa intorno alla base ---
-  const posti = [];
+  // niente alberi sul sentiero né dove passa il boscaiolo secondario (gli ultimi due punti della sua strada)
+  const [da, a] = MAPPA.giroSecondario.slice(-2);
+  const strada = new THREE.Line3(da, a);
+  const vicino = new THREE.Vector3();
+  const libero = (x, z) => {
+    const punto = new THREE.Vector3(x, 0, z);
+    return strada.closestPointToPoint(punto, true, vicino).distanceTo(punto) > 2;
+  };
+  const posti = abetiDelSentiero(libero);
   for (let i = 0; i < 560; i++) {
     const angolo = Math.random() * Math.PI * 2;
     const raggio = 21.5 + Math.random() * 36;
     const x = Math.cos(angolo) * raggio;
     const z = Math.sin(angolo) * raggio * 0.95;
     const scala = 1.1 + Math.random() * 1.3;
+    if (distanzaDalSentiero(x, z) < 2 + scala) continue;
     posti.push(matrice([x, 0, z], [0, Math.random() * 6, 0], [scala, scala * 1.18, scala]));
   }
   scena.add(creaAbetiIstanziati(posti));
@@ -216,12 +220,6 @@ export function creaAmbiente() {
     cima.position.set(x, altezza - 1 - (altezza * 0.42) / 2 + 0.2, z);
     scena.add(roccia, cima);
   }
-
-  // --- La casa-segheria sullo sfondo ---
-  const casa = creaSegheria();
-  casa.position.copy(MAPPA.casa);
-  casa.scale.setScalar(0.85);
-  scena.add(casa);
 
   // --- Neve che cade ---
   const neve = creaNeve();
@@ -247,7 +245,6 @@ export function creaAmbiente() {
     telecamera,
     palizzata,
     muri,
-    casa, // la segheria: segue il materiale delle mura con casa.userData.imposta(livello, conAnimazione)
     // La telecamera segue il boscaiolo con un po' di morbidezza.
     // Opzioni (le usa la telecamera che va a vedere un miglioramento appena comprato):
     //  zoom: 1 = normale, più di 1 = più in alto e più lontano, meno di 1 = più vicino
@@ -272,8 +269,6 @@ export function creaAmbiente() {
       telecamera.lookAt(puntoSeguito.x, 0, puntoSeguito.z - 1);
       neve.aggiorna(dt, telecamera.position);
       neveATerra.aggiorna(dt);
-      // la segheria: lama che gira, tronco, segatura e fumo del camino
-      casa.userData.aggiorna(dt);
     },
     reimpostaTelecamera() {
       primaVolta = true;

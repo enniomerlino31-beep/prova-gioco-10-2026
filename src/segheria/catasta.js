@@ -12,6 +12,11 @@ import { tinta, creaScritta, creaEtichettaVariabile } from '../modelli/materiali
 
 const PEZZI_MASSIMI = CONFIG.catasta.pezziDisegnati; // tronchi disegnati al massimo (oltre, la catasta non cresce più e aumenta solo il numero)
 
+// Il numero della legna che sta sopra una pila (catasta grande e sportello LEGNA)
+export function creaContatoreLegna() {
+  return creaEtichettaVariabile({ larghezza: 1.9, altezza: 0.55, icona: 'legna', sfondo: 'rgba(70,40,15,0.82)', coloreTesto: '#ffffff', coloreBordo: 'rgba(0,0,0,0.8)' });
+}
+
 // Cerchio chiaro a terra che indica la zona dove stare (catasta, soldi, cancello...)
 export function creaZonaATerra(raggio, colore = 0xffffff) {
   const materiale = new THREE.MeshBasicMaterial({ color: colore, transparent: true, opacity: 0.55, depthWrite: false });
@@ -70,7 +75,7 @@ export class Deposito {
 
     // Il contatore sopra la catasta (Gruppo 7): quanta legna c'è (solo il numero: la catasta non ha limite).
     // Sotto i 10 pezzi (CONFIG.catasta.esaurimentoPezzi) compare accanto un'icona di legna con il punto esclamativo che lampeggia.
-    this.contatore = creaEtichettaVariabile({ larghezza: 1.9, altezza: 0.55, icona: 'legna', sfondo: 'rgba(70,40,15,0.82)', coloreTesto: '#ffffff', coloreBordo: 'rgba(0,0,0,0.8)' });
+    this.contatore = creaContatoreLegna();
     this.contatore.sprite.position.set(0, 2.3, 0);
     this.gruppo.add(this.contatore.sprite);
     this.allarme = creaEtichettaVariabile({ larghezza: 0.75, altezza: 0.55, icona: 'legna', sfondo: 'rgba(200,50,40,0.92)', coloreTesto: '#ffffff', coloreBordo: 'rgba(0,0,0,0.8)' });

@@ -96,6 +96,8 @@ const EFFETTI = {
   // --- Menu e feste ---
   clic: { file: ['clic'], volume: 0.68, pausa: 0.05, insieme: 2 },
   nuovoCerchio: { file: ['nuovo-cerchio'], volume: 0.51, pausa: 0.4, insieme: 1 },
+  fineLavori: { file: ['fine-lavori'], volume: 1.5, pausa: 1, insieme: 1 },          // un cantiere è finito: "ta-dà!" di ottoni...
+  fineLavoriCoro: { file: ['fine-lavori-coro'], volume: 1.3, pausa: 1, insieme: 1 }, // ...e un gruppo di persone vere che esulta
   festa: { file: ['festa'], volume: 0.77, pausa: 1, insieme: 1 },
 };
 // Suoni che si ripetono (cicli) e musiche

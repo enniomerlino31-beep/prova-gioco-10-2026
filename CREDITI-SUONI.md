@@ -1,7 +1,7 @@
 # Crediti dei suoni
 
 Non ci sono suoni delle frecce (tolti su richiesta). Tutti i suoni e le musiche del gioco hanno licenza **CC0** (pubblico dominio: si possono usare anche in un gioco da vendere, senza obbligo di citare l'autore). Li citiamo comunque per riconoscenza.
-I file in `public/suoni/` sono stati tagliati, con il volume pareggiato e compressi in mp3 (effetti mono a 96 kbps, musiche stereo), senza filtri che tolgano gli acuti. In tutto pesano circa 2,1 MB (91 file).
+I file in `public/suoni/` sono stati tagliati, con il volume pareggiato e compressi in mp3 (effetti mono a 96 kbps, musiche stereo), senza filtri che tolgano gli acuti. In tutto pesano circa 2,2 MB (93 file).
 
 ## Fonti
 
@@ -90,6 +90,14 @@ I file in `public/suoni/` sono stati tagliati, con il volume pareggiato e compre
 |---|---|---|
 | sega-1, sega-2 | una sega a mano che taglia una trave o un'asse, ogni tanto, nelle fasi di travi e assi del cantiere | Freesound 118031 "sawing of wood sound effect.wav", **greggace**, licenza **CC0** (https://freesound.org/people/greggace/sounds/118031/): due pezzi di 3 secondi (dal 4° al 7° e dall'8° all'11° secondo dell'originale), resi mono, con inizio e fine dolci, volume pareggiato e compressi in mp3 a 96 kbps |
 | (martello, asse posata, "ehi!" lontano) | usano file già presenti: morso-1…3, legna-deposito, legna-schiena, grido-1 (vedi `EFFETTI` in `suoni.js`) | Kenney Impact / Freesound 57204 |
+
+## Suono di fine lavori (Gruppo 8)
+| File | A cosa serve | Fonte |
+|---|---|---|
+| fine-lavori | un cantiere è finito: “ta-dà!” di ottoni | Freesound 397354 “Tada Fanfare F”, **plasterbrain**, **CC0** (strumenti campionati, non un sintetizzatore) |
+| fine-lavori-coro | insieme al “ta-dà!”: un gruppo di persone vere che esulta | Freesound 764274 “CRWDCheer_Short Affirmative Cheer”, **ShangusBurger** (Shane Vincent), **CC0** |
+
+Sono le versioni mp3 di anteprima di Freesound, senza modifiche (stereo). Scelti dalle descrizioni e dalle misure, non ascoltati.
 
 ## Suoni dell'orso gigante (Gruppo 4)
 | File | A cosa serve | Fonte |

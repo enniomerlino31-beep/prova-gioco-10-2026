@@ -4,9 +4,9 @@
 //  in alto e una grande freccia gialla che salta sopra il punto giusto
 //  (se il punto è fuori dallo schermo, una freccia sul bordo indica da che
 //  parte andare):
-//   1. "Fai la prima corsa!"              → cerchio CORSA
-//   2. "Porta la legna allo sportello!"   → sportello LEGNA (prima la catasta, se non si ha legna)
-//   3. "Compra le mura di pietra!"        → il cerchio delle mura (l'unico acceso durante il tutorial)
+//   1. "Vai a correre!"     → cerchio CORSA
+//   2. "Vendi la legna!"    → sportello LEGNA (prima la catasta, se non si ha legna)
+//   3. "Compra le mura!"    → il cerchio delle mura (l'unico acceso durante il tutorial)
 //  Un passaggio sparisce quando il giocatore lo completa (la prima corsa conta
 //  solo se è vinta). Il passaggio a cui si è arrivati è salvato: finito il terzo
 //  arriva la schermata di festa e il tutorial non compare più.
@@ -16,9 +16,9 @@
 import * as THREE from 'three';
 
 const PASSI = [
-  { evento: 'corsa', testo: 'Fai la prima corsa!' },
-  { evento: 'legna', testo: 'Porta la legna allo sportello!' },
-  { evento: 'miglioramento', testo: 'Compra le mura di pietra!' },
+  { evento: 'corsa', testo: 'Vai a correre!' },
+  { evento: 'legna', testo: 'Vendi la legna!' },
+  { evento: 'miglioramento', testo: 'Compra le mura!' },
 ];
 
 // Freccia gialla che punta verso il basso (cono + asta), luminosa così si vede sempre

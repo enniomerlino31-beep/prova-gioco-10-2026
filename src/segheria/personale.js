@@ -210,6 +210,7 @@ export class Personale {
       b.effetti.sbuffo(MAPPA.cancelli.corsa.x, 0.8, MAPPA.cancelli.corsa.z, 0xe9e1cc, 6, 1.4);
     }
     o.dorme = false;
+    o.imbarazzato = false;
     b.riposo?.perso(o); // se dormiva, il suo sonno finisce
   }
 

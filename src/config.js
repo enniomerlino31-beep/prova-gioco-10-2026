@@ -489,6 +489,7 @@ export const CONFIG = {
   // pagano i lavoratori e compare per un attimo lo schermo nero con "Giorno N". Da offline la giornata NON avanza.
   giornata: {
     durata: 270,             // secondi di una giornata (4 minuti e mezzo)
+    avvisoA: 0.8,            // l'avviso "La giornata sta per finire!" compare a questa parte della prima giornata (0.8 = 80%)
     nero: { entrata: 0.5, fermo: 1.0, uscita: 0.5 }, // lo schermo nero: dissolvenza in entrata, fermo, dissolvenza in uscita (secondi)
   },
 
@@ -506,7 +507,7 @@ export const CONFIG = {
     // Stanchezza: dopo "lavoro" secondi (a caso tra i due numeri) di lavoro un lavoratore in base (non il boscaiolo secondario)
     // sbadiglia per "sbadiglio" secondi e poi dorme al suo posto, finché non lo si sveglia (tocco, avvicinandosi o dal menu) o
     // comincia una nuova giornata. Mai più di uno addormentato alla volta.
-    stanchezza: { lavoro: [150, 210], sbadiglio: 5, raggioRisveglio: 1.7, raggioTocco: 56 },
+    stanchezza: { lavoro: [150, 210], sbadiglio: 5, raggioRisveglio: 1.7, raggioTocco: 56, imbarazzo: 2 }, // imbarazzo: secondi di faccia rossa dopo il risveglio
   },
 
   // ---------------- GUADAGNI MENTRE SI È VIA ----------------
