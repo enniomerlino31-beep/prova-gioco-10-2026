@@ -20,7 +20,7 @@ import { suoni } from '../motore/suoni.js';
 const DIMENSIONE = 1.5; // grandezza dei clienti (come il boscaiolo)
 
 export class Clienti {
-  // sportelli: { legna, carne }; alVendita(tipo, quantita, incasso) viene chiamata a ogni acquisto;
+  // sportelli: { legna, carne } e, con la falegnameria (Gruppo 9), anche mobili; alVendita(tipo, quantita, incasso) viene chiamata a ogni acquisto;
   // inVolo tiene il conto dei soldi in volo verso le pile (per il salvataggio)
   constructor(genitore, sportelli, effetti, inVolo, alVendita) {
     this.genitore = genitore;
@@ -95,12 +95,15 @@ export class Clienti {
 
   // Quanti clienti possono aspettare in fila davanti a uno sportello (la fila della carne è più corta)
   postiInFila(tipo) {
+    if (tipo === 'mobili') return CONFIG.clienti.filaMobili;
     return tipo === 'carne' ? CONFIG.clienti.filaCarne : CONFIG.clienti.filaPerSportello;
   }
 
   // Allo sportello di questa merce si vende? Solo se c'è il suo venditore (Gruppo 7); durante il tutorial, quando ancora non
   // si può comprare niente, i clienti comprano da soli (serve a guadagnare le monete per le mura di pietra)
+  // Allo sportello MOBILI (Gruppo 9) ci si serve da soli: non serve un venditore.
   vende(tipo) {
+    if (tipo === 'mobili') return true;
     const venditore = this.sportelli[tipo].venditore;
     return this.tuttiVendono || Boolean(venditore && !venditore.dorme); // Gruppo 8: un venditore che dorme non serve
   }
@@ -110,9 +113,15 @@ export class Clienti {
   // Ai banconi senza venditore non viene nessuno: la merce si accumula soltanto.
   aggiungiCliente() {
     const cfg = CONFIG.clienti;
+    // Gruppo 9: circa un cliente su quattro va allo sportello MOBILI, ma solo se c'è un prodotto pronto per lui
+    let prodotto = null;
+    if (this.sportelli.mobili && Math.random() < cfg.probabilitaMobili) {
+      const inFila = this.fila('mobili');
+      if (inFila.length < this.postiInFila('mobili')) prodotto = this.sportelli.mobili.scegli(inFila);
+    }
     const possibili = ['legna', 'carne'].filter((tipo) => this.vende(tipo));
-    if (possibili.length === 0) return false;
-    let vuole = possibili.length === 1 ? possibili[0] : Math.random() < cfg.probabilitaCarne ? 'carne' : 'legna';
+    if (possibili.length === 0 && !prodotto) return false;
+    let vuole = prodotto ? 'mobili' : possibili.length === 1 ? possibili[0] : Math.random() < cfg.probabilitaCarne ? 'carne' : 'legna';
     if (vuole === 'carne' && this.fila('carne').length >= this.postiInFila('carne') && possibili.includes('legna')) vuole = 'legna';
     if (this.fila(vuole).length >= this.postiInFila(vuole)) return false;
 
@@ -126,7 +135,8 @@ export class Clienti {
       obiettivo: new THREE.Vector3(),
       stato: 'inFila',
       vuole,
-      quantita: Math.round(this.conSpinta(cfg.acquistoMinimo, cfg.avvio.acquistoMinimo) +
+      prodotto, // per lo sportello MOBILI: 'fascio', 'sedia' o 'slitta' (sempre uno solo)
+      quantita: prodotto ? 1 : Math.round(this.conSpinta(cfg.acquistoMinimo, cfg.avvio.acquistoMinimo) +
         Math.random() * (this.conSpinta(cfg.acquistoMassimo, cfg.avvio.acquistoMassimo) - this.conSpinta(cfg.acquistoMinimo, cfg.avvio.acquistoMinimo))),
       preso: 0,           // unità già prese dal bancone
       prossimoPezzo: 0,   // secondi prima di prendere il prossimo pezzo
@@ -148,11 +158,11 @@ export class Clienti {
       cliente.fumetto.geometry.dispose();
     }
     cliente.fumetto = creaScritta(`${cliente.quantita - cliente.preso}`, {
-      icona: cliente.vuole,
+      icona: cliente.prodotto ?? cliente.vuole,
       larghezza: 1.1,
       altezza: 0.38,
       sfondo: '#ffffff',
-      coloreTesto: cliente.vuole === 'carne' ? '#c8392f' : '#8a4f1f',
+      coloreTesto: { legna: '#8a4f1f', carne: '#c8392f', mobili: '#1f7f86' }[cliente.vuole],
       coloreBordo: 'rgba(0,0,0,0)',
     });
     cliente.fumetto.position.set(0, 1.75, 0);
@@ -166,6 +176,17 @@ export class Clienti {
     cliente.prossimoPezzo -= dt;
     if (cliente.prossimoPezzo > 0) return;
     const sportello = this.sportelli[cliente.vuole];
+
+    if (cliente.prodotto) {
+      // sportello MOBILI: prende il suo prodotto dallo scaffale e paga
+      const da = sportello.prendi(cliente.prodotto);
+      if (!da) return;
+      cliente.preso = 1;
+      const testa = cliente.posizione.clone().setY(1.6);
+      this.effetti.lancia(cliente.prodotto, da, () => testa, 0, null, { durata: 0.5, altezza: 1.6, scala: 0.7, sbuffo: false });
+      this.paga(cliente);
+      return;
+    }
 
     if (sportello.quantita <= 0) return; // merce finita: aspetta al bancone che il boscaiolo ne porti altra
 
@@ -184,7 +205,7 @@ export class Clienti {
 
   // I soldi volano dal cliente alla pila di monete dentro la base, e il cliente se ne va
   paga(cliente) {
-    const incasso = prezzo(cliente.vuole, cliente.preso);
+    const incasso = cliente.prodotto ? CONFIG.laboratorio.prodotti[cliente.prodotto].prezzo : prezzo(cliente.vuole, cliente.preso);
     const pila = this.sportelli[cliente.vuole].soldi;
     const testa = cliente.posizione.clone().setY(1.6);
     this.inVolo.soldi += incasso;

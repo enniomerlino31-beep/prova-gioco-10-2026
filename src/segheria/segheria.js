@@ -3,7 +3,7 @@
 //  Mette insieme ambiente e mura, boscaiolo, catasta, sportelli
 //  di vendita (con il cerchio delle monete), clienti, cancelli, cerchi dei
 //  miglioramenti, pavimento, lavoratori (aiutante, due cacciatori, venditori),
-//  torrette con l'arciere e lupi. A ogni fotogramma:
+//  torrette con l'arciere, lupi e la zona segheria del Gruppo 9 (laboratorio.js). A ogni fotogramma:
 //   - muove il boscaiolo con il joystick (le mura e i cancelli chiusi lo bloccano)
 //   - raccoglie/scarica la merce quando il boscaiolo è nella zona giusta
 //   - fa pagare i miglioramenti quando il boscaiolo sta sul loro cerchio
@@ -15,11 +15,11 @@
 // =====================================================================
 
 import * as THREE from 'three';
-import { CONFIG } from '../config.js';
+import { CONFIG, PASSO_ZONA } from '../config.js';
 import { carica, salva, ricominciaDaCapo } from '../salvataggio.js';
 import { registraVendita } from '../economia.js';
 import { Effetti } from '../motore/effetti.js';
-import { creaAmbiente, MAPPA, latoDelleMura } from './ambiente.js';
+import { creaAmbiente, MAPPA, latoDelleMura, dentroLaZona, LARGHEZZA_ZONA } from './ambiente.js';
 import { Giocatore } from './giocatore.js';
 import { Deposito } from './catasta.js';
 import { Sportello } from './sportello.js';
@@ -44,6 +44,7 @@ import { ArrivoLavoratore, durataArrivo } from './arrivo.js';
 import { Giornata } from './giornata.js';
 import { Personale } from './personale.js';
 import { Riposo } from './riposo.js';
+import { Laboratorio } from './laboratorio.js';
 import { LAVORATORI } from '../salvataggio.js';
 import { Avvisi } from '../avvisi.js';
 import { suoni } from '../motore/suoni.js';
@@ -85,7 +86,7 @@ function togliDallIndirizzo(nome) {
 // ---------------- LUPI ----------------
 const DISTANZA_PREPARA_CORSA = 5; // a questa distanza dal cerchio CORSA (metri) la corsa comincia a prepararsi
 const PULSANTE_TOCCATO = 'pulsantePersonaleToccato'; // segnato tra gli avvisi visti quando il pulsante del personale è stato toccato
-const FUGA = { velocita: 6, fine: 27, svanisceIn: 3 }; // i lupi che scappano dal gigante: metri al secondo, a che distanza dal centro spariscono, negli ultimi metri si rimpiccioliscono
+const FUGA = { velocita: 6, fine: 27, fineZona: 39, svanisceIn: 3 }; // i lupi che scappano dal gigante: metri al secondo, a che distanza dal centro spariscono, negli ultimi metri si rimpiccioliscono
 const LUPI_NORMALI = 12;  // lupi normali che possono esserci al massimo (più il lupo gigante)
 const SCALA_LUPO = 0.72;  // grandezza dei lupi intorno alla base
 const VERDE = 0x6fe17d;
@@ -150,6 +151,8 @@ export class Segheria {
     this.moneteInfinite = indirizzo.has('moneteinfinite');
     // Per le prove: con ?tuttocomprato è già comprato tutto tranne il boscaiolo secondario, con 5000 monete in tasca
     if (indirizzo.has('tuttocomprato')) this.compraTuttoPerProva();
+    // Per le prove (Gruppo 9): con ?zona è già comprato quello che serve per vedere il cerchio "Espandi", con tante monete e legna
+    if (indirizzo.has('zona')) this.compraTuttoPerProva(true);
     // Per le prove: con ?ricco si parte con tante monete e legna (e il tutorial fatto), per provare l'economia senza giocare mezz'ora
     if (indirizzo.has('ricco')) this.partiRicco();
     // Per le prove: con ?cantieri=0.1 i lavori durano un decimo (1 = come sempre)
@@ -284,8 +287,10 @@ export class Segheria {
     this.finitiInCorsa = []; // i cantieri finiti mentre si correva: il miglioramento è già effettivo, al ritorno si fa lo svelamento (vedi finisceInCorsa)
     this.fileMura = ambiente.palizzata.file; // le file di pali: i cantieri delle mura le coprono con i teli
     this.arrivi = []; // i lavoratori che stanno arrivando a piedi da un cancello (vedi arrivaALavorare)
-    for (const lavori of s.cantieri) this.avviaCantiere(lavori.cerchio, lavori.durata, lavori.rimasto, false);
     this.cacciatori = []; // il primo esce dal cancello di sinistra, il secondo da quello di destra
+    this.laboratorio = null; // Gruppo 9: la segheria e la falegnameria (null = la zona non è ancora costruita)
+    if (this.livelli.zona > 0) this.apriZona();
+    for (const lavori of s.cantieri) this.avviaCantiere(lavori.cerchio, lavori.durata, lavori.rimasto, false);
     this.venditori = [];
     this.attesaScintille = 0;
     this.regia = null; // la telecamera che va a vedere un miglioramento appena comprato (null = segue il boscaiolo)
@@ -332,19 +337,23 @@ export class Segheria {
   // Per le prove (?tuttocomprato): tutti i miglioramenti comprati tranne il boscaiolo secondario (il suo cerchio
   // compare subito), le monete già messe nei cerchi azzerate e 5000 monete in tasca. Il tutorial risulta finito.
   // Poi ?tuttocomprato sparisce dall'indirizzo, così ricaricando la pagina la partita va avanti normalmente.
-  compraTuttoPerProva() {
+  // soloPerLaZona (?zona, Gruppo 9): non sono comprate nemmeno la zona segheria e i miglioramenti che poi costano assi; 20.000 monete e 1000 legna
+  compraTuttoPerProva(soloPerLaZona = false) {
     const s = this.stato;
     for (const [nome, catena] of Object.entries(CONFIG.miglioramenti)) {
       if (!Array.isArray(catena)) continue;
-      s.miglioramenti[nome] = { comprati: nome === 'boscaioloSecondario' ? 0 : catena.length, pagato: 0 };
+      const quanti = { boscaioloSecondario: 0, ...(soloPerLaZona ? { zona: 0, mura: 1, torretta: MAPPA.torri.length } : {}) };
+      s.miglioramenti[nome] = { comprati: quanti[nome] ?? catena.length, pagato: 0 };
     }
     for (const fila of Object.keys(CONFIG.file)) s.file[fila] = { pagato: 0 };
     s.secondarioMancano = null;
     s.cantieri = [];
-    s.soldi = CONFIG.miglioramenti.boscaioloSecondario[0].prezzo;
+    s.soldi = soloPerLaZona ? 20000 : CONFIG.miglioramenti.boscaioloSecondario[0].prezzo;
+    if (soloPerLaZona) s.catasta = Math.max(s.catasta, 1000);
     s.tutorial = 3;
     const indirizzo = new URL(window.location.href);
     indirizzo.searchParams.delete('tuttocomprato');
+    indirizzo.searchParams.delete('zona');
     window.history.replaceState(null, '', indirizzo);
     salva(s);
   }
@@ -680,7 +689,10 @@ export class Segheria {
   // Un punto a caso della foresta da cui escono i lupi: lato -1 = a sinistra della base, 1 = a destra, 0 = ovunque
   partenzaLupi(lato) {
     const partenze = PARTENZE_LUPI.filter((p) => lato === 0 || Math.sign(p.x) === lato);
-    return partenze[Math.floor(Math.random() * partenze.length)];
+    const { x, z } = partenze[Math.floor(Math.random() * partenze.length)];
+    // con la zona segheria (o mentre si stanno togliendo i teli) a destra escono 12 metri più in là
+    const spostati = MAPPA.zona.aperta || this.cantieri.some((voce) => voce.cantiere.tipo === 'zona' && voce.fase);
+    return { x: x > 0 && spostati ? x + LARGHEZZA_ZONA : x, z };
   }
 
   // Arriva un gruppo di "quanti" lupi dallo stesso punto della foresta, un po' sparsi.
@@ -785,7 +797,8 @@ export class Segheria {
     lupo.barra.gruppo.visible = false;
     for (const materiale of lupo.materiali) materiale.emissive?.setScalar(0);
     const distanza = Math.hypot(lupo.x, lupo.z) || 1;
-    lupo.obiettivo = { x: (lupo.x / distanza) * FUGA.fine, z: (lupo.z / distanza) * FUGA.fine }; // via dal centro: non attraversa le mura
+    const fine = lupo.x > 0 && MAPPA.zona.aperta ? FUGA.fineZona : FUGA.fine;
+    lupo.obiettivo = { x: (lupo.x / distanza) * fine, z: (lupo.z / distanza) * fine }; // via dal centro: non attraversa le mura
   }
 
   aggiornaFuga(lupo, dt) {
@@ -807,7 +820,7 @@ export class Segheria {
 
   // Un palo a caso tra i più vicini al lupo: il lupo ci va davanti, dal lato esterno delle mura
   bersaglioVicino(lupo) {
-    const vicini = [...this.mura.pali]
+    const vicini = [...this.mura.paliEsterni]
       .sort((a, b) => Math.hypot(a.position.x - lupo.x, a.position.z - lupo.z) - Math.hypot(b.position.x - lupo.x, b.position.z - lupo.z))
       .slice(0, 10);
     const palo = vicini[Math.floor(Math.random() * vicini.length)];
@@ -1058,7 +1071,9 @@ export class Segheria {
     const dopoTutorial = this.tutorial.finito && !this.festaDopoLaRegia && !this.inFesta;
     this.cerchi.legna.nascondi(!dopoTutorial, subito);
     const attesaVenditore = this.tutorial.finito && this.livelli.venditoreLegna === 0;
-    this.cerchi.difesa.nascondi(attesaVenditore, subito);
+    // mentre si costruisce la zona segheria le mura cambiano forma: DIFESA aspetta (e viceversa, vedi sotto)
+    const lavori = (nome) => this.cantieri.some((voce) => voce.cerchio === nome);
+    this.cerchi.difesa.nascondi(attesaVenditore || lavori('zona'), subito);
     for (const fila of CERCHI_ECONOMIA) {
       const passo = Math.min(this.cerchi[fila].comprati, PASSI_INSIEME);
       const coppiaPronta = CERCHI_ECONOMIA.every((altra) => this.cerchi[altra].comprati >= passo);
@@ -1067,10 +1082,15 @@ export class Segheria {
     // il boscaiolo secondario (anche lui della fila ECONOMIA) è l'ultimo acquisto: compare quando tutte le altre
     // file sono finite (potenziamenti compresi) ed è stato comprato il pavimento
     const altreFileFinite = Object.keys(CONFIG.file)
-      .filter((fila) => fila !== 'secondario')
+      .filter((fila) => fila !== 'secondario' && fila !== 'zona') // la zona segheria non serve per il secondario
       .every((fila) => this.cerchi[fila].comprati >= CONFIG.file[fila].length);
     const pavimentoComprato = Object.keys(PAVIMENTI).every((nome) => this.livelli[nome] > 0);
     this.cerchi.secondario.nascondi(!altreFileFinite || !pavimentoComprato, subito);
+    // Gruppo 9: "Espandi" compare con le quattro torrette, l'aiutante, il venditore della carne e i due cacciatori; dopo, uno alla
+    // volta, i cerchi della segheria e della falegnameria
+    const l = this.livelli;
+    const espandi = l.torretta >= MAPPA.torri.length && l.aiutante > 0 && l.venditore > 0 && l.secondoCacciatore > 0;
+    this.cerchi.zona.nascondi(!this.laboratorio && (!espandi || attesaVenditore || lavori('difesa')), subito);
     const tuttiAssunti = LAVORATORI_BASE.every((nome) => this.livelli[nome] > 0);
     for (const nome of Object.keys(PAVIMENTI)) this.cerchi[nome].nascondi(!tuttiAssunti || this.livelli[nome] > 0, subito);
   }
@@ -1099,6 +1119,16 @@ export class Segheria {
       if (cerchio.livello?.gratis) {
         if (cerchio.riempiGratis(dt)) this.pagatoMiglioramento(nome);
         continue;
+      }
+      // Gruppo 9: alcuni miglioramenti costano anche assi: partono da sole dalla pila
+      const assi = this.laboratorio ? cerchio.prossimaRataAssi(this.laboratorio.assi, dt) : 0;
+      if (assi > 0) {
+        const pila = this.laboratorio.cimaAssi();
+        this.laboratorio.togliAssi(assi);
+        this.effetti.lancia('asse', pila, cerchio, 0, () => {
+          suoni.suona('legnaDeposito');
+          if (cerchio.riceviAssi(assi)) this.pagatoMiglioramento(nome);
+        }, { durata: 0.7, altezza: 3, scala: 0.7, sbuffo: false });
       }
       const rata = cerchio.prossimaRata(this.stato.soldi, dt);
       if (rata <= 0) continue;
@@ -1172,6 +1202,7 @@ export class Segheria {
     const livello = cerchio.livello;
     const catena = livello.catena;
     if (catena === 'mura') return { tipo: 'mura', punti: [], file: this.fileMura };
+    if (catena === 'zona') return { tipo: 'zona', punti: [], file: this.ambiente.palizzata.fileZona };
     if (catena === 'torretta') {
       const prima = CONFIG.miglioramenti.torretta[livello.indice - 1];
       const nuove = [];
@@ -1188,6 +1219,12 @@ export class Segheria {
     const cerchio = this.cerchi[nomeCerchio];
     const dove = cerchio && this.cantierePer(cerchio);
     if (!dove) return;
+    if (dove.tipo === 'zona') {
+      // via gli abeti che sono dove si costruisce
+      this.ambiente.liberaZona();
+      const { mura } = MAPPA.zona;
+      if (conAnimazione) for (let i = 0; i < 6; i++) this.effetti.sbuffo(mura.sinistra + 2 + (i % 3) * 4, 0.6, i < 3 ? mura.fondo + 2 : mura.fronte - 2, 0xf4f8ff, 10, 3.5);
+    }
     const cantiere = new Cantiere(this.radice, this.effetti, { ...dove, durata, rimasto, ascolto: (x, z) => this.ascoltoLavori(x, z) });
     if (!conAnimazione) cantiere.comparsa = 1;
     cerchio.iniziaCantiere();
@@ -1205,6 +1242,8 @@ export class Segheria {
     for (const voce of [...this.cantieri]) {
       voce.cantiere.aggiorna(dt);
       if (!voce.cantiere.finito) continue;
+      // il lupo gigante è proprio dove nasce la zona segheria: si aspetta che se ne vada
+      if (!voce.fase && voce.cantiere.tipo === 'zona' && this.lupoGigante.vivo && dentroLaZona(this.lupoGigante.x, this.lupoGigante.z, 3)) continue;
       if (!voce.fase) this.iniziaFinale(voce);
       else if (voce.fase === 'svela' && voce.cantiere.svelando >= voce.cantiere.attesaEffetto) this.finisceCantiere(voce);
     }
@@ -1225,6 +1264,7 @@ export class Segheria {
     voce.fase = 'attesa';
     const parti = () => {
       voce.fase = 'svela';
+      if (cantiere.tipo === 'zona') this.liberaZonaDaiLupi();
       cantiere.svela(); // operai che esultano e se ne vanno, teli che si alzano
     };
     if (this.inFesta) {
@@ -1242,6 +1282,78 @@ export class Segheria {
     this.svelamenti.push(voce.cantiere);
     this.cerchi[voce.cerchio].finisciCantiere();
     this.completaMiglioramento(voce.cerchio, { daCantiere: true });
+  }
+
+  // ---------------- LA ZONA SEGHERIA (Gruppo 9) ----------------
+
+  // I lupi che si trovano dove sta per nascere la zona scappano nella foresta
+  liberaZonaDaiLupi() {
+    for (const lupo of this.lupiBase) if (lupo.vivo && !lupo.gigante && dentroLaZona(lupo.x, lupo.z, 1.5)) this.scappa(lupo);
+  }
+
+  // La zona è costruita: le mura, le torri e il cancello di destra si spostano (vedi ambiente.js), il vecchio cancello diventa un
+  // passaggio e compaiono la segheria e lo sportello MOBILI. Si chiama alla fine dei lavori, oppure all'avvio se era già costruita.
+  apriZona() {
+    if (this.laboratorio) return;
+    const { palizzata, muriZona } = this.ambiente;
+    this.ambiente.apriZona();
+    this.mura.apriZona();
+    this.torrette.apriZona(MAPPA.torri);
+    this.cancelli.interno = this.cancelli.destra;
+    this.cancelli.interno.diventaPassaggio();
+    this.cancelli.destra = new Cancello(this.radice, MAPPA.cancelli.destra, { normale: latoDelleMura(MAPPA.cancelli.destra) });
+    this.fileMura = [...palizzata.file.filter((riga) => !riga.interno), ...palizzata.fileZona];
+    this.laboratorio = new Laboratorio(this, this.stato.zona);
+    this.ostacoliFissi.push(...muriZona, ...this.laboratorio.ostacoli);
+    this.clienti.sportelli = { ...this.sportelli, mobili: this.laboratorio.sportello };
+    this.prezziConAssi();
+    // chi e che cosa si trovava lì: i lupi rimasti spariscono in una nuvola di neve, gli altri vanno verso le mura nuove...
+    for (const lupo of this.lupiBase) {
+      if ((lupo.vivo || lupo.inFuga) && dentroLaZona(lupo.x, lupo.z, 0.5)) {
+        this.effetti.sbuffo(lupo.x, 0.5, lupo.z, 0xf4f8ff, 14, 3);
+        lupo.vivo = false;
+        lupo.inFuga = false;
+        lupo.generazione += 1;
+        lupo.gruppo.visible = false;
+        lupo.gruppo.scale.setScalar(SCALA_LUPO * (lupo.gigante ? CONFIG.lupoGigante.grandezza : 1));
+        if (lupo.gigante) suoni.impostaPaura(false);
+      } else if (lupo.vivo) lupo.obiettivo = this.bersaglioVicino(lupo);
+    }
+    // ...la carne a terra va sul tavolo dello sportello CARNE...
+    for (const drop of this.carneCadute) {
+      if (drop.preso || !dentroLaZona(drop.x, drop.z, 0.8)) continue;
+      drop.preso = true;
+      this.radice.remove(drop.mesh);
+      this.sportelli.carne.aggiungi(drop.quantita);
+    }
+    // ...e i cacciatori rientrano dal passaggio
+    for (const cacciatore of this.cacciatori) cacciatore.zonaAperta(dentroLaZona(cacciatore.posizione.x, cacciatore.posizione.z, 0.6));
+  }
+
+  // Da adesso alcuni miglioramenti della difesa costano meno monete ma anche assi (conAssi in CONFIG). Quello che si stava già
+  // pagando si finisce al prezzo di prima, solo con le monete.
+  prezziConAssi() {
+    const cerchio = this.cerchi.difesa;
+    const salvato = this.stato.file.difesa ?? {};
+    cerchio.livelli.forEach((livello, i) => {
+      if (!livello.conAssi) return;
+      const iniziato = i === cerchio.comprati && cerchio.pagato + cerchio.inArrivo > 0 && !Number.isFinite(salvato.assi);
+      if (iniziato) return;
+      Object.assign(livello, livello.conAssi);
+      if (i === cerchio.comprati) cerchio.assiPagate = Math.min(livello.assi, Math.max(0, Number(salvato.assi) || 0));
+    });
+    cerchio.ridisegna();
+    cerchio.aggiornaBarra();
+  }
+
+  // Il segantino o il falegname arriva a piedi dal cancello di destra e va al suo posto
+  arrivaNellaZona(chiave) {
+    const posto = chiave === 'segantino' ? MAPPA.zona.sega : MAPPA.zona.banco;
+    this.arrivaALavorare(chiave, posto, () => {
+      if (!this.personale.lavora(chiave)) return;
+      if (chiave === 'segantino') this.laboratorio.nuovoSegantino();
+      else this.laboratorio.nuovoFalegname();
+    });
   }
 
   // Quanto si sente un rumore di lavori nel punto (x, z): 0 se il punto non si vede e il boscaiolo è lontano (più di 7 metri),
@@ -1339,13 +1451,26 @@ export class Segheria {
       { punto: punto.clone(), azione, zoom, sempre, sosta, punti }
     );
     if (nome === 'mura') {
-      const tappe = [tappa(new THREE.Vector3(0, 0, 0), () => this.mura.applicaLivello(comprati, animato), { zoom: 1.5, sempre: true, sosta: 2.4 })];
+      const tappe = [tappa(new THREE.Vector3(0, 0, 0), () => {
+        this.mura.applicaLivello(comprati, animato);
+        this.laboratorio?.casa.userData.imposta(comprati, animato); // la segheria è dello stesso materiale delle mura
+      }, { zoom: 1.5, sempre: true, sosta: 2.4 })];
       // con le mura di pietra compare anche il banco del cacciatore
       if (!this.bancoAperto) {
         this.bancoAperto = true;
         tappe.push({ ...tappa(MAPPA.bancoCacciatore, () => this.banco.mostra(animato)), extra: true }); // non fa parte del cantiere: ha la sua inquadratura dopo
       }
       return tappe;
+    }
+    // Gruppo 9: la zona segheria e, un passo alla volta, i suoi lavoratori e miglioramenti
+    if (nome === 'zona') {
+      const Z = MAPPA.zona;
+      if (comprati === PASSO_ZONA.espandi) return [tappa(Z.centro, () => this.apriZona(), { zoom: 1.4, sempre: true })];
+      if (comprati === PASSO_ZONA.falegnameria) return [tappa(Z.falegnameria, () => this.laboratorio.apriFalegnameria(animato), { zoom: 0.9 })];
+      const chiave = { [PASSO_ZONA.segantino]: 'segantino', [PASSO_ZONA.falegname]: 'falegname' }[comprati];
+      if (!chiave) return []; // sedie, slitte, sega veloce e attrezzi: valgono subito
+      const posto = chiave === 'segantino' ? Z.sega : Z.banco;
+      return [tappa(posto, () => this.arrivaNellaZona(chiave), { sosta: durataArrivo(posto) + 0.6 })];
     }
     // La riparazione non ha cantiere: vale subito, con un piccolo effetto di ripristino lungo la palizzata
     if (nome === 'riparazione') {
@@ -1425,7 +1550,7 @@ export class Segheria {
   effettoRipristino() {
     const origine = Math.atan2(MAPPA.miglioramenti.riparazione.z, MAPPA.miglioramenti.riparazione.x);
     const punti = [];
-    this.mura.pali.forEach((palo, i) => {
+    this.mura.paliVisibili.forEach((palo, i) => {
       if (i % 5 !== 0) return;
       const d = Math.atan2(palo.position.z, palo.position.x) - origine;
       punti.push({ x: palo.position.x, z: palo.position.z, ritardo: (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / Math.PI) * 1.2 });
@@ -1497,6 +1622,10 @@ export class Segheria {
       if (this.personale.lavora('venditoreCarne')) this.venditori.push(this.creaVenditore(this.sportelli.carne, false));
       this.personale.aggiornaRapidita();
     }
+    // Gruppo 9: la falegnameria, il segantino e il falegname
+    if (this.livelli.zona >= PASSO_ZONA.falegnameria) this.laboratorio.apriFalegnameria(false);
+    if (this.personale.comprato('segantino') && this.personale.lavora('segantino')) this.laboratorio.nuovoSegantino();
+    if (this.personale.comprato('falegname') && this.personale.lavora('falegname')) this.laboratorio.nuovoFalegname();
     for (const [nome, tipo] of Object.entries(PAVIMENTI)) {
       if (this.livelli[nome] > 0) this.pavimento.posa(tipo, this.cerchi[nome].posizione, false);
     }
@@ -1606,7 +1735,7 @@ export class Segheria {
     this.effetti.testo(x, 2.4, z, 'Mura riparate!', 'buono');
     this.effetti.sbuffo(x, 0.4, z, 0x9be37a, 24, 3.5);
     for (let i = 0; i < 8; i++) {
-      const palo = this.mura.pali[Math.floor((i / 8) * this.mura.pali.length)];
+      const palo = this.mura.paliVisibili[Math.floor((i / 8) * this.mura.paliVisibili.length)];
       this.effetti.sbuffo(palo.position.x, 1.5, palo.position.z, 0x9be37a, 5, 1.5);
     }
   }
@@ -1618,7 +1747,7 @@ export class Segheria {
     this.joystick.spegni();
     this.chiudiRegia();
     suoni.suona('muraCadute');
-    const pali = this.mura.pali;
+    const pali = this.mura.paliVisibili;
     for (let i = 0; i < 10; i++) {
       const palo = pali[Math.floor((i / 10) * pali.length)];
       this.mura.colpisci(palo.position.x, palo.position.z, 2);
@@ -1651,7 +1780,7 @@ export class Segheria {
         (Math.abs(punto.x - centro.x) + MARGINE) / (distanza * metaOrizzontale * RIEMPIMENTO),
         (Math.abs(punto.z - centro.z) + MARGINE) / (distanza * metaVerticale * RIEMPIMENTO));
     }
-    return zoom;
+    return Math.min(zoom, 4.2); // con la zona segheria la base è larga 34 metri: sul telefono non troppo lontano
   }
 
   // Il punto si vede bene sullo schermo? (non troppo vicino ai bordi)
@@ -1705,7 +1834,7 @@ export class Segheria {
     if (this.attesaScintille > 0) return;
     this.attesaScintille = 0.5;
     const pos = this.giocatore.posizione;
-    const vicini = this.mura.pali.filter((palo) => Math.hypot(palo.position.x - pos.x, palo.position.z - pos.z) < 9);
+    const vicini = this.mura.paliVisibili.filter((palo) => Math.hypot(palo.position.x - pos.x, palo.position.z - pos.z) < 9);
     const palo = vicini[Math.floor(Math.random() * vicini.length)];
     if (palo) this.effetti.sbuffo(palo.position.x, 1.5, palo.position.z, 0x9be37a, 5, 1.5);
   }
@@ -1736,6 +1865,9 @@ export class Segheria {
     // [nome, la novità c'è?, dove guardare, zoom della telecamera]: in ordine di importanza
     const cerchioLegna = this.cerchi.legna;
     const cantiere = this.cantieri[0]?.cantiere;
+    const lab = this.laboratorio;
+    const Z = MAPPA.zona;
+    const { zona: cerchioZona, difesa } = this.cerchi;
     const venditoreCarne = this.sportelli.carne.venditore; // c'è solo dopo l'acquisto, quando è arrivato a piedi al suo posto
     const candidati = [
       // il primo cerchio dopo il tutorial: il venditore della legna (gratuito), quando è comparso del tutto
@@ -1758,6 +1890,17 @@ export class Segheria {
       ['pagaMancante', this.personale.elenco().some((voce) => voce.stato === 'casa'), this.giocatore.posizione, 1],
       // il primo lavoratore che si addormenta: la telecamera va da lui
       ['stanchezza', !!this.riposo.dormiente, this.riposo.dormiente?.oggetto.modello.position ?? this.giocatore.posizione, 0.85],
+      // Gruppo 9: la zona segheria (il cerchio Espandi) e, quando ci sono, la segheria, la falegnameria e i loro lavoratori
+      ['espandi', !lab && cerchioZona.attivo && cerchioZona.presenza > 0.9, cerchioZona.posizione, 1],
+      ['segheria', !!lab && this.svelamenti.length === 0, Z.sega, 1],
+      ['segantino', !!lab?.segantino, Z.sega, 0.85],
+      ['falegnameria', !!lab?.falegnameriaAperta && lab.spunta >= 1, Z.banco, 0.9],
+      ['falegname', !!lab?.falegname, Z.banco, 0.85],
+      ['nuovoProdotto', !!lab && lab.prodotti.sedia + lab.prodotti.slitta > 0, Z.sportello, 0.9],
+      ['primaVenditaMobili', !!lab && lab.soldi.valore > 0, Z.monete, 0.85],
+      ['serviAssi', !!difesa.livello?.assi && difesa.attivo && difesa.presenza > 0.9, difesa.posizione, 1],
+      ['laboratorioFermo', !!lab?.segantino && lab.fermoSenzaLegna, Z.sega, 0.9],
+      ['scaffalePieno', !!lab && lab.pronti >= CONFIG.laboratorio.scaffale, Z.sportello, 0.9],
       // se è nella foresta si guarda il conto alla rovescia, accanto al cancello della corsa
       ['boscaioloSecondario', !!this.secondario, this.secondario?.visibile ? this.secondario.posizione : { x: MAPPA.cancelli.corsa.x + 3.6, z: MAPPA.cancelli.corsa.z }, 0.8],
     ];
@@ -1776,6 +1919,10 @@ export class Segheria {
   // Quanto allontanare la telecamera per vedere un cantiere: quello sulle mura deve far vedere tutta la palizzata e il cartello
   zoomCantiere(cantiere) {
     if (cantiere.tipo === 'torre' && cantiere.punti.length > 1) return this.zoomPerVedere(cantiere.punti, cantiere.centro); // tutte le torrette nello schermo
+    if (cantiere.tipo === 'zona') {
+      const Z = MAPPA.zona.mura;
+      return Math.min(1.9, this.zoomPerVedere([{ x: Z.sinistra, z: Z.fondo }, { x: Z.destra, z: Z.fronte + 1 }], cantiere.centro));
+    }
     if (cantiere.tipo !== 'mura') return cantiere.zoom;
     const M = MAPPA.mura;
     const punti = [{ x: M.sinistra - 1, z: M.fondo - 1 }, { x: M.destra + 1, z: M.fondo - 1 }, { x: M.sinistra - 1, z: M.fronte + 2 }, { x: M.destra + 1, z: M.fronte + 2 }];
@@ -1865,7 +2012,9 @@ export class Segheria {
         fatto = this.raccogli(this.catasta, 'legna');
       } else {
         // sul punto di deposito di uno sportello scarica solo la merce di quello sportello
-        const sportello = Object.values(this.sportelli).find((sp) => sp.vicino(pos) && this.giocatore.ha(sp.tipo));
+        // (sul cerchio della sega, Gruppo 9, si lascia la legna da tagliare)
+        const depositi = [...Object.values(this.sportelli), ...(this.laboratorio ? [this.laboratorio.depositoSega] : [])];
+        const sportello = depositi.find((sp) => sp.vicino(pos) && this.giocatore.ha(sp.tipo));
         if (sportello) fatto = this.scarica(sportello);
       }
       if (fatto) this.attesaRaccolta = CONFIG.segheria.intervalloRaccolta;
@@ -1874,6 +2023,8 @@ export class Segheria {
 
     // --- Soldi nel cerchio delle monete tra i due sportelli ---
     if (this.soldi.valore > 0 && this.soldi.contiene(pos)) this.raccogliSoldi(this.soldi);
+    const mobili = this.laboratorio?.soldi; // le monete dello sportello MOBILI
+    if (mobili?.valore > 0 && mobili.contiene(pos)) this.raccogliSoldi(mobili);
     this.giocatore.impostaMonete(this.stato.soldi);
 
     // --- Tutto il resto ---
@@ -1885,6 +2036,7 @@ export class Segheria {
     this.arrivi = this.arrivi.filter((arrivo) => !arrivo.finito);
     this.aiutante?.aggiorna(dt);
     this.secondario?.aggiorna(dt);
+    this.laboratorio?.aggiorna(dt, this.regia ? null : pos);
     this.banco.aggiorna(dt);
     this.pavimento.aggiorna(dt);
     for (const cacciatore of this.cacciatori) cacciatore.aggiorna(dt);
@@ -2028,6 +2180,10 @@ export class Segheria {
     const pagato = (cerchio) => cerchio.pagato + cerchio.inArrivo;
     s.file = {};
     for (const fila of Object.keys(CONFIG.file)) s.file[fila] = { pagato: pagato(this.cerchi[fila]) };
+    // Gruppo 9: le assi già messe nel cerchio DIFESA (scritte solo se il miglioramento le chiede: vedi prezziConAssi) e la zona segheria
+    const { difesa } = this.cerchi;
+    if (difesa.livello?.assi) s.file.difesa.assi = difesa.assiPagate + difesa.assiInArrivo;
+    if (this.laboratorio) s.zona = this.laboratorio.dati();
     for (const nome of Object.keys(PAVIMENTI)) s.miglioramenti[nome].pagato = pagato(this.cerchi[nome]);
     s.secondarioMancano = this.secondario ? this.secondario.mancano : null;
     s.cantieri = this.cantieri.map((voce) => ({ cerchio: voce.cerchio, rimasto: voce.cantiere.rimasto, durata: voce.cantiere.durata }));

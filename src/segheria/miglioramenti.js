@@ -9,6 +9,8 @@
 //  successivo; quando i livelli sono finiti sparisce.
 //  Ogni cerchio è una lista di livelli: una "fila" di acquisti (DIFESA,
 //  ECONOMIA, vedi CONFIG.file) oppure una catena (il pavimento).
+//  Con la zona segheria (Gruppo 9) alcuni livelli costano anche ASSI (livello.assi):
+//  volano nel cerchio dalla pila delle assi, insieme alle monete.
 //  Un livello può stare in un posto diverso dal precedente (es. la seconda
 //  torretta è dall'altra parte della base): allora, dopo l'acquisto, il
 //  cerchio si rimpicciolisce, si sposta lì e ricompare.
@@ -43,6 +45,9 @@ export class CerchioMiglioramento {
     // se nel frattempo il prezzo è sceso sotto quanto già pagato, manca una sola moneta per finire
     this.pagato = this.livello ? Math.min(pagato, this.livello.prezzo - 1) : pagato;
     this.inArrivo = 0;    // soldi in volo verso il cerchio
+    this.assiPagate = 0;  // assi già messe nel livello attuale (solo se il livello ne chiede)
+    this.assiInArrivo = 0;
+    this.attesaAssi = 0;
     this.attesa = 0;      // secondi prima del prossimo volo di monete
     this.salto = 0;       // animazione quando si completa un livello (da 1 a 0)
     this.sparisce = false;
@@ -185,6 +190,31 @@ export class CerchioMiglioramento {
     return rata;
   }
 
+  // Come prossimaRata, per le assi: quante mandarne nel prossimo volo, tra quelle pronte nella pila
+  prossimaRataAssi(pronte, dt) {
+    if (!this.attivo || !this.livello.assi) return 0;
+    this.attesaAssi -= dt;
+    if (this.attesaAssi > 0) return 0;
+    const rata = Math.min(this.livello.assi - this.assiPagate - this.assiInArrivo, pronte, Math.ceil(this.livello.assi / PASSI_PAGAMENTO));
+    if (rata <= 0) return 0;
+    this.attesaAssi = CONFIG.miglioramenti.tempoPagamento / PASSI_PAGAMENTO;
+    this.assiInArrivo += rata;
+    return rata;
+  }
+
+  // Le assi sono arrivate nel cerchio: restituisce true se adesso è pagato tutto (monete e assi)
+  riceviAssi(rata) {
+    this.assiInArrivo -= rata;
+    this.assiPagate += rata;
+    this.aggiornaBarra();
+    this.ridisegna();
+    return this.pagatoTutto;
+  }
+
+  get pagatoTutto() {
+    return this.pagato >= this.livello.prezzo && this.assiPagate >= (this.livello.assi ?? 0);
+  }
+
   // Un livello gratuito (il venditore della legna): stando sul cerchio la barra si riempie con il tempo.
   // Restituisce true quando è piena.
   riempiGratis(dt) {
@@ -199,6 +229,8 @@ export class CerchioMiglioramento {
     this.inCantiere = true;
     this.pagato = 0;
     this.inArrivo = 0;
+    this.assiPagate = 0;
+    this.assiInArrivo = 0;
     this.aggiornaBarra();
   }
 
@@ -214,7 +246,7 @@ export class CerchioMiglioramento {
     this.pagato += rata;
     this.aggiornaBarra();
     this.ridisegna(); // il numero delle monete che mancano scende
-    return this.pagato >= this.livello.prezzo;
+    return this.pagatoTutto;
   }
 
   // Il livello è comprato: si passa al successivo (o il cerchio sparisce).
@@ -223,6 +255,8 @@ export class CerchioMiglioramento {
     this.comprati = prossimo;
     this.pagato = 0;
     this.inArrivo = 0;
+    this.assiPagate = 0;
+    this.assiInArrivo = 0;
     this.salto = 1;
     if (this.livello) {
       const nuova = this.posizioni[this.comprati] ?? this.posizione;
@@ -289,7 +323,8 @@ export class CerchioMiglioramento {
 
   // La barra circolare: parte dall'alto e gira come le lancette dell'orologio
   aggiornaBarra() {
-    const quota = this.livello ? Math.min(1, this.pagato / this.livello.prezzo) : 0;
+    let quota = this.livello ? Math.min(1, this.pagato / this.livello.prezzo) : 0;
+    if (this.livello?.assi) quota = (quota + Math.min(1, this.assiPagate / this.livello.assi)) / 2; // metà barra le monete, metà le assi
     this.barra.geometry.dispose();
     this.barra.geometry = quota > 0
       ? new THREE.RingGeometry(this.raggio - LARGHEZZA_BARRA, this.raggio, 64, 1, Math.PI / 2, -quota * Math.PI * 2)
@@ -309,6 +344,10 @@ export class CerchioMiglioramento {
     ctx.fill();
     disegnaIcona(ctx, this.livello.icona, l / 2 - 52, 40, 104);
 
+    if (this.livello.assi) {
+      this.disegnaDuePrezzi(ctx, l);
+      return;
+    }
     const gratis = Boolean(this.livello.gratis);
     const testo = gratis ? 'GRATIS' : String(Math.max(0, Math.ceil(this.livello.prezzo - this.pagato)));
     ctx.font = '62px "Lilita One", "Arial Black", sans-serif';
@@ -324,6 +363,32 @@ export class CerchioMiglioramento {
     ctx.fillStyle = '#ffffff';
     ctx.fillText(testo, inizio + latoMoneta + (gratis ? 0 : 8), 203);
     if (this.spento) grigio(ctx); // cerchio spento: anche l'icona e il prezzo diventano grigi
+    this.texture.needsUpdate = true;
+  }
+
+  // Il livello costa monete e assi: i due numeri che mancano, uno accanto all'altro
+  disegnaDuePrezzi(ctx, l) {
+    const voci = [
+      ['moneta', this.livello.prezzo - this.pagato],
+      ['asse', this.livello.assi - this.assiPagate],
+    ].map(([icona, manca]) => [icona, String(Math.max(0, Math.ceil(manca)))]);
+    ctx.font = '48px "Lilita One", "Arial Black", sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(20,60,30,0.9)';
+    ctx.fillStyle = '#ffffff';
+    const lato = 40;
+    const spazio = 14;
+    const larghezze = voci.map(([, testo]) => lato + 4 + ctx.measureText(testo).width);
+    let x = (l - larghezze[0] - larghezze[1] - spazio) / 2;
+    voci.forEach(([icona, testo], i) => {
+      disegnaIcona(ctx, icona, x, 200 - lato / 2, lato);
+      ctx.strokeText(testo, x + lato + 4, 203);
+      ctx.fillText(testo, x + lato + 4, 203);
+      x += larghezze[i] + spazio;
+    });
+    if (this.spento) grigio(ctx);
     this.texture.needsUpdate = true;
   }
 

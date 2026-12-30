@@ -38,11 +38,36 @@ const CERCHIO_TORRE = (i) => {
   const verso = Math.sign(torre.x);
   return i < 2 ? new THREE.Vector3(torre.x - verso * 2, 0, torre.z) : new THREE.Vector3(torre.x - verso * 2.6, 0, torre.z - 1.2);
 };
+// Gruppo 9: i cerchi della zona segheria, accanto alla sega e accanto alla falegnameria
+const POSTO_SEGA = new THREE.Vector3(13.1, 0, -4.2);
+const POSTO_BANCO = new THREE.Vector3(13.1, 0, 4.1);
 // Un posto di un cerchio con la scritta sotto invece che sopra
 const sotto = (punto) => Object.assign(punto, { scrittaSotto: true });
-const MURA = { sinistra: -11.2, destra: 11.2, fondo: -7.4, fronte: 7.3 }; // le quattro file della palizzata
+const MURA = { sinistra: -11.2, destra: 11.2, fondo: -7.4, fronte: 7.3 }; // le quattro file della palizzata (con la zona segheria "destra" si sposta: vedi apriZona)
 const META_LATO = (MURA.fondo + MURA.fronte) / 2; // il centro dei lati sinistro e destro
+// ---------------- LA ZONA SEGHERIA (Gruppo 9) ----------------
+// Un pezzo di base in più, a destra: 12 x 14,7 metri. In alto la segheria, in basso la falegnameria con lo sportello MOBILI, in mezzo
+// un corridoio che continua dal vecchio cancello di destra (che diventa un passaggio sempre aperto) al nuovo cancello.
+const ZONA = { sinistra: MURA.destra, destra: 23.2, fondo: MURA.fondo, fronte: MURA.fronte };
+export const LARGHEZZA_ZONA = ZONA.destra - ZONA.sinistra;
 export const MAPPA = {
+  zona: {
+    aperta: false,                                         // diventa vero quando la zona è costruita (apriZona)
+    mura: ZONA,
+    centro: new THREE.Vector3((ZONA.sinistra + ZONA.destra) / 2, 0, META_LATO),
+    cancello: new THREE.Vector3(ZONA.destra, 0, META_LATO),          // il nuovo cancello di destra
+    // il passaggio tra la base e la zona: appena dentro la base e appena dentro la zona (ci passano i lavoratori)
+    passaggio: [new THREE.Vector3(ZONA.sinistra - 1.4, 0, META_LATO), new THREE.Vector3(ZONA.sinistra + 1.4, 0, META_LATO)],
+    casa: new THREE.Vector3(18.3, 0, -4.35),               // l'edificio della segheria
+    sega: new THREE.Vector3(20.9, 0, -1.75),               // il cerchio davanti alla sega: qui si lascia la legna e si taglia
+    legna: new THREE.Vector3(19.1, 0, -2.2),               // la legna che aspetta di essere tagliata
+    assi: new THREE.Vector3(15.2, 0, 1.4),                 // la pila delle assi
+    falegnameria: new THREE.Vector3(18, 0, 2.7),           // il centro della falegnameria
+    banco: new THREE.Vector3(18, 0, 3.2),                  // il cerchio davanti al banco del falegname
+    sportello: new THREE.Vector3(18, 0, MURA.fronte),      // lo sportello MOBILI
+    monete: new THREE.Vector3(21.4, 0, 5.3),               // le monete dello sportello MOBILI
+    pareti: MURA.destra,                                   // la vecchia fila di pali di destra, che ora divide la base dalla zona
+  },
   limiti: { xMin: -19, xMax: 19, zMin: -14.5, zMax: 16 }, // fin dove può andare il boscaiolo (anche fuori dalle mura)
   mura: MURA,
   partenza: new THREE.Vector3(0, 0, 0.2),                // dove compare il boscaiolo: in mezzo alla corsia centrale (tra la scritta del pavimento e quella del venditore)
@@ -73,6 +98,17 @@ export const MAPPA = {
     // il pavimento (si vede solo quando sono stati assunti tutti i lavoratori base): al centro della base, tra il
     // cerchio CORSA e il punto dove compare il boscaiolo, con la scritta sotto
     pavimentoPietra: sotto(new THREE.Vector3(0, 0, -3.45)),
+    // Gruppo 9: "Espandi" sta nella base, accanto al cancello di destra; gli altri nella colonna sinistra della zona nuova
+    zona: [
+      sotto(new THREE.Vector3(8.6, 0, 2.6)),
+      POSTO_SEGA,      // Segantino
+      POSTO_BANCO,     // Falegnameria
+      POSTO_BANCO,     // Falegname
+      POSTO_BANCO,     // Sedie
+      POSTO_SEGA,      // Sega veloce
+      POSTO_BANCO,     // Slitte
+      POSTO_BANCO,     // Attrezzi migliori
+    ],
   },
   // La strada del boscaiolo secondario, dalla catasta (dove scarica la legna, accanto al cerchio della
   // catasta) al cancello della corsa e poi nella foresta, girando a sinistra del sentiero
@@ -104,6 +140,23 @@ export const MAPPA = {
   // I clienti arrivano dal basso, si mettono in fila davanti al loro sportello e se ne vanno di nuovo in basso
   ingressoClienti: new THREE.Vector3(0, 0, 16),
 };
+
+// La zona segheria c'è: le mura, il cancello, le torri di destra e i limiti del boscaiolo si spostano di 12 metri. Tutto il gioco legge
+// MAPPA quando serve, quindi lupi, cacciatori e arcieri usano subito le mura nuove. Ricaricando la pagina si riparte dalla base piccola.
+export function allargaMappa() {
+  if (MAPPA.zona.aperta) return;
+  MAPPA.zona.aperta = true;
+  MURA.destra = ZONA.destra;
+  MAPPA.cancelli.destra = MAPPA.zona.cancello;
+  MAPPA.sportelli.mobili = MAPPA.zona.sportello;
+  MAPPA.torri[1].x = MAPPA.torri[3].x = ZONA.destra;
+  MAPPA.limiti.xMax += LARGHEZZA_ZONA;
+}
+
+// Il punto (x, z) sta dentro la zona segheria (o a meno di "margine" metri)? Vale anche prima di costruirla
+export function dentroLaZona(x, z, margine = 0) {
+  return x > ZONA.sinistra - margine && x < ZONA.destra + margine && z > ZONA.fondo - margine && z < ZONA.fronte + margine;
+}
 
 // Da che parte è "fuori" per un punto sulla linea delle mura (es. un cancello): { x, z }
 export function latoDelleMura(punto) {
@@ -179,7 +232,32 @@ export function creaAmbiente() {
   // i due lati partono un passo dopo gli angoli (i pali d'angolo ci sono già)
   for (const [a, b] of tratti(M.fondo + PASSO_PALI, M.fronte - PASSO_PALI, varchiCancelli({ x: -1, z: 0 }))) filaDiPali(M.sinistra, a, M.sinistra, b, { x: -1, z: 0 });
   for (const [a, b] of tratti(M.fondo + PASSO_PALI, M.fronte - PASSO_PALI, varchiCancelli({ x: 1, z: 0 }))) filaDiPali(M.destra, a, M.destra, b, { x: 1, z: 0 });
-  const palizzata = { pali, collegamenti, file };
+  // --- Le file della zona segheria (Gruppo 9): ci sono solo quando la zona è costruita (vedi mura.js) ---
+  // Stanno in fondo agli elenchi, dopo quelle della base; "interno" = i pali della vecchia fila di destra, che poi resta in mezzo
+  for (const palo of pali) palo.interno = palo.position.x === M.destra && Math.abs(palo.position.z - M.fondo) > 0.01 && Math.abs(palo.position.z - M.fronte) > 0.01;
+  for (const riga of file) riga.interno = riga.x1 === M.destra && riga.x2 === M.destra;
+  const base = { pali: pali.length, collegamenti: collegamenti.length, file: file.length, muri: muri.length };
+  const angoloDestra = (z) => pali.findIndex((palo) => Math.abs(palo.position.x - M.destra) < 0.01 && Math.abs(palo.position.z - z) < 0.01);
+  const Z = MAPPA.zona.mura;
+  // le due file in alto e in basso riprendono dal palo d'angolo della base: il muro e i teli partono da lì, i pali un passo dopo
+  const filaDaAngolo = (x2, z, normale) => {
+    const angolo = angoloDestra(z);
+    collegamenti.push([angolo, pali.length]);
+    filaDiPali(Z.sinistra + PASSO_PALI, z, x2, z, normale);
+    file[file.length - 1].x1 = Z.sinistra;
+    const muro = muri[muri.length - 1];
+    muro.x -= PASSO_PALI / 2;
+    muro.mezzaX += PASSO_PALI / 2;
+  };
+  filaDaAngolo(Z.destra, Z.fondo, { x: 0, z: -1 });
+  const mezzoSportello = MEZZO_INGOMBRO + R_PALO;
+  filaDaAngolo(MAPPA.zona.sportello.x - mezzoSportello, Z.fronte, { x: 0, z: 1 });
+  filaDiPali(MAPPA.zona.sportello.x + mezzoSportello, Z.fronte, Z.destra, Z.fronte, { x: 0, z: 1 });
+  const mezzoCancello = MEZZO_INGOMBRO_CANCELLO + R_PALO;
+  filaDiPali(Z.destra, Z.fondo + PASSO_PALI, Z.destra, MAPPA.zona.cancello.z - mezzoCancello, { x: 1, z: 0 });
+  filaDiPali(Z.destra, MAPPA.zona.cancello.z + mezzoCancello, Z.destra, Z.fronte - PASSO_PALI, { x: 1, z: 0 });
+  const palizzata = { pali, collegamenti, basePali: base.pali, baseCollegamenti: base.collegamenti, file: file.slice(0, base.file), fileZona: file.slice(base.file) };
+  const muriZona = muri.splice(base.muri);
 
   // Il sentiero che esce dal cancello della corsa e va nel bosco (vedi sentiero.js)
   scena.add(creaSentiero());
@@ -194,6 +272,7 @@ export function creaAmbiente() {
     return strada.closestPointToPoint(punto, true, vicino).distanceTo(punto) > 2;
   };
   const posti = abetiDelSentiero(libero);
+  const postiZona = []; // gli abeti che lasciano il posto alla zona segheria (Gruppo 9): spariscono quando cominciano i lavori
   for (let i = 0; i < 560; i++) {
     const angolo = Math.random() * Math.PI * 2;
     const raggio = 21.5 + Math.random() * 36;
@@ -201,9 +280,12 @@ export function creaAmbiente() {
     const z = Math.sin(angolo) * raggio * 0.95;
     const scala = 1.1 + Math.random() * 1.3;
     if (distanzaDalSentiero(x, z) < 2 + scala) continue;
-    posti.push(matrice([x, 0, z], [0, Math.random() * 6, 0], [scala, scala * 1.18, scala]));
+    const daTogliere = x > 0 && Math.hypot(Math.max(0, x - LARGHEZZA_ZONA), z / 0.95) < 21.5;
+    (daTogliere ? postiZona : posti).push(matrice([x, 0, z], [0, Math.random() * 6, 0], [scala, scala * 1.18, scala]));
   }
   scena.add(creaAbetiIstanziati(posti));
+  const abetiZona = creaAbetiIstanziati(postiZona);
+  scena.add(abetiZona);
 
   // --- Montagne sullo sfondo con la cima innevata ---
   const cono = new THREE.ConeGeometry(1, 1, 7);
@@ -245,6 +327,22 @@ export function creaAmbiente() {
     telecamera,
     palizzata,
     muri,
+    muriZona,
+    // Gruppo 9: cominciano i lavori della zona segheria: via gli abeti e i mucchietti di neve che sono lì
+    liberaZona() {
+      abetiZona.visible = false;
+      neveATerra.togliMucchietti((x, z) => dentroLaZona(x, z, 1.5));
+    },
+    // Gruppo 9: la zona è costruita: la mappa si allarga e le ombre coprono anche la parte nuova
+    apriZona() {
+      this.liberaZona();
+      allargaMappa();
+      const meta = LARGHEZZA_ZONA / 2;
+      sole.position.x += meta;
+      sole.target.position.x += meta;
+      Object.assign(sole.shadow.camera, { left: -22 - meta, right: 22 + meta });
+      sole.shadow.camera.updateProjectionMatrix();
+    },
     // La telecamera segue il boscaiolo con un po' di morbidezza.
     // Opzioni (le usa la telecamera che va a vedere un miglioramento appena comprato):
     //  zoom: 1 = normale, più di 1 = più in alto e più lontano, meno di 1 = più vicino
@@ -255,7 +353,7 @@ export function creaAmbiente() {
       // la telecamera non si allontana troppo dalla base (ma segue il boscaiolo anche quando esce)
       const obiettivo = libero
         ? new THREE.Vector3(posizione.x, 0, posizione.z)
-        : new THREE.Vector3(THREE.MathUtils.clamp(posizione.x, -10, 10), 0, THREE.MathUtils.clamp(posizione.z, -6.5, 7.5));
+        : new THREE.Vector3(THREE.MathUtils.clamp(posizione.x, MURA.sinistra + 1.2, MURA.destra - 1.2), 0, THREE.MathUtils.clamp(posizione.z, -6.5, 7.5));
       const passo = Math.min(1, dt * morbidezza);
       if (primaVolta) {
         puntoSeguito.copy(obiettivo);

@@ -1,6 +1,6 @@
 // =====================================================================
 //  LA STANCHEZZA (Gruppo 8)
-//  Dopo 150-210 secondi di lavoro (a caso, CONFIG.personale.stanchezza) un lavoratore in base (aiutante, cacciatori, venditori; NON il
+//  Dopo 150-210 secondi di lavoro (a caso, CONFIG.personale.stanchezza) un lavoratore in base (aiutante, cacciatori, venditori, segantino e falegname; NON il
 //  boscaiolo secondario, che sta nella foresta) è stanco: sbadiglia ("Uaaah...") e, appena è al suo posto e non sta portando niente
 //  (aiutante alla catasta, cacciatore al banco, venditore fermo), si addormenta: si china in avanti, respira piano e sopra di lui c'è
 //  "Zzz". Finché dorme non lavora (il venditore non serve i clienti: vedi Clienti.vende). MAI più di uno addormentato alla volta.
@@ -72,7 +72,7 @@ export class Riposo {
   // Chi può stancarsi: [chiave, lavoratore] di quelli che ci sono in scena
   lavoratori() {
     const p = this.base.personale;
-    return ['aiutante', 'cacciatore0', 'cacciatore1', 'venditoreCarne', 'venditoreLegna']
+    return ['aiutante', 'cacciatore0', 'cacciatore1', 'venditoreCarne', 'venditoreLegna', 'segantino', 'falegname']
       .map((chiave) => [chiave, p.oggetto(chiave)])
       .filter(([, o]) => o && o.comparsa >= 1);
   }
@@ -81,6 +81,8 @@ export class Riposo {
   alSuoPosto(chiave, o) {
     if (chiave === 'aiutante') return o.stato === 'catasta' && !o.sequenza && o.carico === 0 && o.posizione.distanceTo(o.puntoCatasta) < 0.2;
     if (chiave.startsWith('cacciatore')) return o.stato === 'casa' && o.carico === 0 && o.colpo === null;
+    if (chiave === 'segantino') return o.stato === 'sega' && o.percorso.length === 0; // davanti alla sega
+    if (chiave === 'falegname') return o.stato === 'banco' && o.percorso.length === 0; // davanti al banco
     return o.servizio === 0; // venditori
   }
 

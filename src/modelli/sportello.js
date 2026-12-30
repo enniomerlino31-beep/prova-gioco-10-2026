@@ -80,10 +80,10 @@ export function creaSportello(tipo) {
   insegna.position.set(0, 2.78, 1.33);
   insegna.rotation.x = -0.25; // un po' inclinata all'indietro, così si legge dall'alto
   pezzo(LEGNO_SCURO, [0, 0, 0], [2.4, 0.64, 0.08], insegna);
-  const scritta = creaScritta(tipo === 'carne' ? 'CARNE' : 'LEGNA', {
+  const scritta = creaScritta({ legna: 'LEGNA', carne: 'CARNE', mobili: 'MOBILI' }[tipo], {
     larghezza: 2.2,
     altezza: 0.52,
-    sfondo: tipo === 'carne' ? '#b33b2d' : '#6e8f39',
+    sfondo: { legna: '#6e8f39', carne: '#b33b2d', mobili: '#1f7f86' }[tipo],
     coloreTesto: '#fff6dc',
   });
   scritta.position.z = 0.05;
@@ -92,7 +92,7 @@ export function creaSportello(tipo) {
 
   // --- Punto di deposito, dentro la base ---
   if (tipo === 'carne') creaTavoloCarne(pezzo);
-  else creaRastrelliera(pezzo);
+  else if (tipo === 'legna') creaRastrelliera(pezzo); // lo sportello MOBILI ha il suo scaffale: vedi modelli/laboratorio.js
 
   return gruppo;
 }

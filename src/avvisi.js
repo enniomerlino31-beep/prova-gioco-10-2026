@@ -95,6 +95,47 @@ export const AVVISI = {
     titolo: 'Si è addormentato!',
     testo: 'Toccalo per svegliarlo.',
   },
+  // --- Gruppo 9: segheria e falegnameria ---
+  espandi: {
+    titolo: 'Nuovo spazio!',
+    testo: 'Allarga la base: avrai la segheria.',
+  },
+  segheria: {
+    titolo: 'Ecco la segheria!',
+    testo: 'Porta legna alla sega: diventa assi.',
+  },
+  serviAssi: {
+    titolo: 'Ora servono le assi!',
+    testo: 'Sul cerchio partono da sole dalla pila.',
+  },
+  segantino: {
+    titolo: 'Il segantino!',
+    testo: 'Prende la legna e fa le assi da solo.',
+  },
+  falegnameria: {
+    titolo: 'La falegnameria!',
+    testo: 'Con le assi costruisci cose da vendere.',
+  },
+  falegname: {
+    titolo: 'Il falegname!',
+    testo: 'Costruisce tutto lui, senza di te.',
+  },
+  nuovoProdotto: {
+    titolo: 'Nuovo prodotto!',
+    testo: 'Si vende a un prezzo più alto.',
+  },
+  primaVenditaMobili: {
+    titolo: 'Prima vendita!',
+    testo: 'Le monete sono accanto allo sportello MOBILI.',
+  },
+  laboratorioFermo: {
+    titolo: 'La sega è ferma!',
+    testo: 'Serve più legna nella catasta.',
+  },
+  scaffalePieno: {
+    titolo: 'Scaffale pieno!',
+    testo: 'Aspetta i clienti: poi si riparte.',
+  },
   ritornoAssenza: {
     titolo: 'Bentornato!',
     testo: 'Ecco cosa hai guadagnato.',

@@ -160,13 +160,29 @@ export class Cacciatore {
 
   // Dentro la base, i punti da cui passare prima di arrivare al cancello (o dopo esserne entrati):
   // per il cancello di sinistra si passa dal corridoio tra la catasta e il cerchio del venditore
+  // (di destra, con la zona segheria: dal passaggio tra la base e la zona)
   versoIlCancello() {
+    if (this.porta.nome === 'destra' && MAPPA.zona.aperta) return [...MAPPA.zona.passaggio];
     if (this.porta.nome !== 'foresta') return [];
     return this.posizione.x > CORRIDOIO.x ? [CORRIDOIO] : [];
   }
 
   dalCancello() {
+    if (this.porta.nome === 'destra' && MAPPA.zona.aperta) return [MAPPA.zona.passaggio[1], MAPPA.zona.passaggio[0]];
     return this.porta.nome === 'foresta' ? [CORRIDOIO, CORRIDOIO_DESTRA] : [];
+  }
+
+  // Gruppo 9: la zona segheria è appena stata costruita. Il cancello di destra adesso è quello nuovo; se il cacciatore era dove
+  // ora c'è la zona, si trova dentro le mura: rientra dal passaggio (e se c'è altro da fare esce di nuovo)
+  zonaAperta(dentro) {
+    if (this.porta.nome !== 'destra') return;
+    this.porta = puntiCancello(1);
+    this.giro = null;
+    if (dentro) {
+      this.stato = 'entra';
+      this.percorso = [...this.dalCancello(), ...(this.carico > 0 ? [this.postoSportello] : [this.casa])];
+    } else if (this.stato === 'esce') this.percorso = [...this.versoIlCancello(), this.porta.dentro, this.porta.fuori];
+    else if (this.stato === 'entra') this.percorso = [MAPPA.zona.passaggio[0], ...(this.carico > 0 ? [this.postoSportello] : [this.casa])];
   }
 
   // Fuori dalle mura: prima i lupi (il più vicino), poi la carne rimasta a terra; se non c'è niente rientra

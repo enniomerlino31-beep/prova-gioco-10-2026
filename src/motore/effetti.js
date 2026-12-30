@@ -9,6 +9,7 @@
 // =====================================================================
 
 import * as THREE from 'three';
+import { creaProdotto } from '../modelli/laboratorio.js';
 import { CONFIG } from '../config.js';
 import { geometriaTronco, materialiTronco } from '../modelli/carro.js';
 import { creaCarne } from '../modelli/carne.js';
@@ -18,6 +19,9 @@ import { Impronte } from './impronte.js';
 const MASSIMO_PARTICELLE = 300;
 const MASSIMO_SCINTILLE = 120;
 const GRAVITA = 14;
+
+// Gruppo 9: quanto sono grandi in volo le assi e i prodotti della falegnameria
+const PRODOTTI = { asse: 1, fascio: 1.2, sedia: 1.2, slitta: 1.2 };
 
 export class Effetti {
   constructor(genitore, schermate) {
@@ -162,6 +166,9 @@ export class Effetti {
     } else if (tipo === 'moneta') {
       oggetto = creaMoneta();
       oggetto.scale.multiplyScalar(1.8 * (opzioni.scala ?? 1));
+    } else if (tipo in PRODOTTI) {
+      oggetto = creaProdotto(tipo); // Gruppo 9: assi, fasci di legna, sedie e slitte
+      oggetto.scale.setScalar(PRODOTTI[tipo] * (opzioni.scala ?? 1));
     } else {
       oggetto = new THREE.Mesh(geometriaTronco, materialiTronco);
       oggetto.castShadow = true;

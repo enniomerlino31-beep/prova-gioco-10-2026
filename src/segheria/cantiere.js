@@ -536,8 +536,8 @@ class Operaio {
 }
 
 export class Cantiere {
-  // tipo: 'mura' o 'torre'; punti: i punti del mondo dove stanno le torrette (per 'torre'); durata e rimasto in
-  // secondi; file: le file di pali della palizzata (per 'mura'); ascolto(x, z): quanto si sente un rumore lì (0-1, vedi Segheria)
+  // tipo: 'mura', 'zona' (le mura della zona segheria, Gruppo 9) o 'torre'; punti: i punti del mondo dove stanno le torrette (per 'torre'); durata e rimasto in
+  // secondi; file: le file di pali della palizzata (per 'mura' e 'zona'); ascolto(x, z): quanto si sente un rumore lì (0-1, vedi Segheria)
   constructor(genitore, effetti, { tipo, punti = [], durata, rimasto = durata, file = [], ascolto = () => 1 }) {
     this.effetti = effetti;
     this.tipo = tipo;
@@ -569,7 +569,14 @@ export class Cantiere {
     this.legno = tinta(0x9a6234);
     this.scuro = tinta(0x5e3517);
 
-    if (tipo === 'mura') {
+    if (tipo === 'zona') {
+      this.copriMura(file);
+      const { centro, mura } = MAPPA.zona;
+      this.creaSegnale(centro.x, mura.fronte + MEZZO_TELO + 1.1, 1.25);
+      this.centro = new THREE.Vector3(centro.x, 0, 1.5);
+      this.zoom = 1.35;
+      this.punti = [centro.clone()];
+    } else if (tipo === 'mura') {
       this.copriMura(file);
       // il cartello davanti, al centro del lato in basso (quello che si vede meglio), fuori dai teli
       this.creaSegnale(0, MAPPA.mura.fronte + MEZZO_TELO + 1.1, 1.25);
@@ -622,7 +629,9 @@ export class Cantiere {
   // La palizzata avvolta dai teli: ogni fila di pali è divisa in teli lunghi circa 3 metri. Ai varchi (cancelli e sportelli)
   // la copertura si ferma; agli angoli si chiude.
   copriMura(file) {
-    const M = MAPPA.mura;
+    const Z = MAPPA.zona.mura;
+    const diZona = this.tipo === 'zona'; // solo le file nuove della zona segheria
+    const M = diZona ? Z : MAPPA.mura;
     const origine = Math.atan2(MAPPA.miglioramenti.mura.z, MAPPA.miglioramenti.mura.x); // da dove parte l'onda delle mura nuove
     const ritardo = (x, z) => {
       const d = Math.atan2(z, x) - origine;
@@ -636,8 +645,11 @@ export class Cantiere {
       const fisso = lungoX ? riga.z1 : riga.x1;
       // negli angoli (le file in alto e in basso arrivano fino ai pali d'angolo) la copertura si chiude; ai varchi sporge poco
       const angolo = (v) => lungoX && (Math.abs(v - M.sinistra) < 0.01 || Math.abs(v - M.destra) < 0.01);
-      da -= angolo(da) ? MEZZO_TELO : 0.12;
-      a += angolo(a) ? MEZZO_TELO : 0.12;
+      // dove le file della base e della zona segheria si toccano non sporge: i teli continuano dritti
+      const giunto = (v) => lungoX && Math.abs(v - Z.sinistra) < 0.01 && (diZona || MAPPA.zona.aperta);
+      const sporge = (v) => (giunto(v) ? 0 : angolo(v) ? MEZZO_TELO : 0.12);
+      da -= sporge(da);
+      a += sporge(a);
       const quanti = Math.max(1, Math.round((a - da) / CAMPATA));
       const lunghezza = (a - da) / quanti;
       const fila = [];
@@ -651,14 +663,15 @@ export class Cantiere {
         this.suoni.push({ x, z });
       }
       // la fila davanti al centro è dove lavorano gli operai (si vede meglio e non ci sono varchi in mezzo)
-      if (lungoX && riga.normale.z === 1 && riga.x1 <= 0 && riga.x2 >= 0) catenaDavanti = { fila, lungoX, fisso, normale: riga.normale };
+      const alCentro = diZona ? Math.abs(riga.x1 - Z.sinistra) < 0.01 : riga.x1 <= 0 && riga.x2 >= 0;
+      if (lungoX && riga.normale.z === 1 && alCentro) catenaDavanti = { fila, lungoX, fisso, normale: riga.normale };
     }
     // la palizzata si ferma ai varchi, ma il cantiere no: attorno a ogni cancello e a ogni sportello i pali grossi sono avvolti
     // da un telo e sopra ogni cancello c'è un telo corto; il passaggio sotto resta libero
-    for (const cancello of Object.values(MAPPA.cancelli)) this.copriCancello(cancello, ritardo);
-    for (const sportello of Object.values(MAPPA.sportelli)) this.copriSportello(sportello, ritardo);
+    for (const cancello of diZona ? [MAPPA.zona.cancello] : Object.values(MAPPA.cancelli)) this.copriCancello(cancello, ritardo);
+    for (const sportello of diZona ? [MAPPA.zona.sportello] : Object.values(MAPPA.sportelli)) this.copriSportello(sportello, ritardo);
     // ordine di costruzione: dal davanti (al centro) verso i lati
-    const centroDavanti = new THREE.Vector3(0, 0, M.fronte);
+    const centroDavanti = new THREE.Vector3(diZona ? MAPPA.zona.centro.x : 0, 0, M.fronte);
     const lontano = Math.max(...this.tessere.map((t) => Math.hypot(t.x - centroDavanti.x, t.z - centroDavanti.z)));
     for (const t of this.tessere) t.ordine = Math.hypot(t.x - centroDavanti.x, t.z - centroDavanti.z) / lontano;
     if (catenaDavanti) this.catene.push(this.creaCatena(catenaDavanti.fila, catenaDavanti.fisso, catenaDavanti.normale, 3));

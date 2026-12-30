@@ -206,7 +206,8 @@ export function liberaEtichetta(etichetta) {
 }
 
 // Disegna un'iconcina ('legna', 'carne', 'moneta', 'pietra', 'metallo', 'ascia', 'torre', 'martello', 'arco',
-// 'arcoOro', 'cacciatore', 'venditore', 'secondario') in un quadrato di lato "lato"
+// 'arcoOro', 'cacciatore', 'venditore', 'secondario'; dal Gruppo 9 'segheria', 'segantino', 'falegnameria', 'falegname', 'asse',
+// 'fascio', 'sedia', 'slitta', 'segaVeloce', 'attrezzi') in un quadrato di lato "lato"
 // (legna, carne, moneta e ascia sono uguali alle icone in stile.css). Niente emoji: non tutti i dispositivi le hanno.
 export function disegnaIcona(ctx, tipo, x, y, lato) {
   ctx.save();
@@ -291,23 +292,75 @@ export function disegnaIcona(ctx, tipo, x, y, lato) {
     tratto('M4 16H26', '#6b4426', 2.2);
     pieno('M31 16L25 12.5V19.5Z', oro ? '#ffe066' : '#9aa3ad', oro ? '#e0a010' : '#5d6672', 1);
     pieno('M5 16L2 12.5H6L8.5 16L6 19.5H2Z', oro ? '#f2b632' : '#2f7fd6');
-  } else if (tipo === 'cacciatore' || tipo === 'venditore' || tipo === 'secondario') {
+  } else if (['cacciatore', 'venditore', 'secondario', 'segantino', 'falegname'].includes(tipo)) {
     // la faccia del lavoratore con il suo berretto (verde il cacciatore, giallo il venditore, viola il
     // boscaiolo secondario) e in basso a destra cosa fa: la carne che porta, la moneta che incassa o la legna
-    const [berretto, scuro] = { cacciatore: ['#3d7a34', '#2b5a25'], venditore: ['#f2b632', '#c98f1c'], secondario: ['#8e4fc4', '#6a3596'] }[tipo];
+    const [berretto, scuro] = { cacciatore: ['#3d7a34', '#2b5a25'], venditore: ['#f2b632', '#c98f1c'], secondario: ['#8e4fc4', '#6a3596'], segantino: ['#f07f2e', '#bf5a14'], falegname: ['#1fa79a', '#147a70'] }[tipo];
     ellisse(14, 18, 9.5, 9.5, 0, '#f5c49c', '#c98a6a', 1.2);
     ellisse(10.5, 18.5, 1.4, 1.7, 0, '#1b1b1b');
     ellisse(17.5, 18.5, 1.4, 1.7, 0, '#1b1b1b');
     pieno('M4 14.5A10 10 0 0 1 24 14.5Z', berretto, scuro, 1.2);
     blocco(3.5, 12.5, 21, 4, 1.5, scuro, scuro, 0.5);
     ellisse(14, 4, 2.8, 2.8, 0, berretto);
-    disegnaIcona(ctx, { cacciatore: 'carne', venditore: 'moneta', secondario: 'legna' }[tipo], 18, 18, 14);
+    disegnaIcona(ctx, { cacciatore: 'carne', venditore: 'moneta', secondario: 'legna', segantino: 'asse', falegname: 'sedia' }[tipo], 18, 18, 14);
   } else if (tipo === 'pavimento') {
     // lastre di pietra grigie con le fughe scure
     blocco(2, 3, 15, 11, 2, '#a7afb9', '#5d6672', 1.5);
     blocco(19, 3, 11, 11, 2, '#8e97a3', '#5d6672', 1.5);
     blocco(2, 16, 9, 13, 2, '#9aa2ad', '#5d6672', 1.5);
     blocco(13, 16, 17, 13, 2, '#b8c0ca', '#5d6672', 1.5);
+  } else if (tipo === 'asse') {
+    // due assi di legno chiaro una sull'altra, un po' in diagonale
+    ctx.save();
+    ctx.translate(16, 16);
+    ctx.rotate(-0.35);
+    blocco(-14, 0.5, 27, 7, 1.2, '#c99350', '#7a4a24', 1.5);
+    blocco(-12, -7.5, 27, 7, 1.2, '#eec07c', '#7a4a24', 1.5);
+    tratto('M-8 -4h9M4 -3.4h6', '#b57a45', 1.2);
+    ctx.restore();
+  } else if (tipo === 'fascio') {
+    for (const [fx, fy] of [[8, 21], [16, 21], [24, 21], [12, 13.5], [20, 13.5]]) ellisse(fx, fy, 4.6, 4.6, 0, '#f1cf96', '#8a5328', 2);
+    tratto('M4 25.5Q16 30 28 25.5M7 11Q16 5 25 11', '#d8262e', 2.6);
+  } else if (tipo === 'sedia') {
+    tratto('M9 3V29M23 18V29M9 18V29', '#7a4a24', 3.2);
+    blocco(7.5, 4, 5, 13, 1.5, '#c08a52', '#7a4a24', 1.3);
+    blocco(7.5, 16, 18, 4.5, 1.5, '#d9423a', '#8e241d', 1.3);
+  } else if (tipo === 'slitta') {
+    tratto('M2.5 13Q2 25 10 25.5H29', '#c8392f', 3);
+    tratto('M11 25V18M23 25V18', '#7a4a24', 2.4);
+    blocco(6, 13, 23, 5, 1.5, '#e0b271', '#7a4a24', 1.4);
+  } else if (tipo === 'segheria' || tipo === 'segaVeloce') {
+    // la lama della sega circolare; "segaVeloce" ha le righe del movimento
+    const denti = [];
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const r = i % 2 ? 9.6 : 13;
+      denti.push(`${i ? 'L' : 'M'}${(17 + Math.cos(a) * r).toFixed(2)} ${(15.5 + Math.sin(a) * r).toFixed(2)}`);
+    }
+    pieno(`${denti.join('')}Z`, '#c9d2dc', '#5d6672', 1.4);
+    ellisse(17, 15.5, 3.4, 3.4, 0, tipo === 'segheria' ? '#8a5328' : '#d8262e', '#3b4149', 1.4);
+    if (tipo === 'segaVeloce') tratto('M1 9h5M0.5 15h4M1 21h5', '#f07f2e', 2.4);
+    else blocco(2, 24, 28, 5.5, 1.2, '#c08a52', '#6b4426', 1.3);
+  } else if (tipo === 'falegnameria') {
+    // il banco da lavoro con il martello sopra
+    tratto('M6 19V29M26 19V29', '#6b4426', 3.4);
+    blocco(2, 15, 28, 5, 1.2, '#e0b271', '#7a4a24', 1.4);
+    tratto('M9 12.5L22 7', '#8a5328', 3);
+    ctx.save();
+    ctx.translate(22, 7);
+    ctx.rotate(1.15);
+    blocco(-5.5, -2.8, 11, 5.6, 1.2, '#9aa3ad', '#5d6672', 1.3);
+    ctx.restore();
+  } else if (tipo === 'attrezzi') {
+    // martello e scalpello incrociati
+    tratto('M6 28L21 10', '#8a5328', 3.6);
+    ctx.save();
+    ctx.translate(22, 9);
+    ctx.rotate(0.7);
+    blocco(-7, -3.2, 14, 6.4, 1.4, '#9aa3ad', '#5d6672', 1.4);
+    ctx.restore();
+    tratto('M26 28L19 20', '#d8262e', 4.6);
+    tratto('M17.5 18.5L8 7.5', '#c9d2dc', 3.4);
   } else if (tipo === 'ascia') {
     tratto('M8 29L21 6', '#8a5328', 3.6);
     pieno('M16.5 5.5L21.5 8.4Q29 8 28.4 16.6Q24.6 12.6 19.2 12.2Z', '#c9d2dc', '#6f7b88', 1.5);

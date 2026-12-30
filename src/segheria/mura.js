@@ -21,6 +21,9 @@
 //  Più la vita scende, più le mura si rovinano: sotto il 70% piccole crepe
 //  sui pali, sotto il 40% pali scheggiati e qualche punta rotta, sotto il 15%
 //  pali storti e pali spezzati.
+//  ZONA SEGHERIA (Gruppo 9): i pali delle file nuove a destra sono già
+//  pronti ma nascosti; apriZona() li mostra. La vecchia fila di destra resta
+//  in mezzo (senza rocce) e i lupi non la mordono più.
 //  Ogni palo si rovina a un punto un po' diverso, così i danni arrivano (e
 //  con le riparazioni spariscono) poco alla volta.
 // =====================================================================
@@ -56,7 +59,10 @@ export class Mura {
   // palizzata: i dati di ambiente.js (pali e collegamenti tra pali vicini)
   // origineOnda: da dove parte l'animazione (il cerchio del miglioramento); effetti: per schegge e neve
   constructor(genitore, palizzata, origineOnda, effetti) {
-    this.pali = palizzata.pali;
+    this.pali = palizzata.pali;           // tutti, anche quelli della zona segheria (in fondo all'elenco)
+    this.quanti = palizzata.basePali;     // quanti pali ci sono davvero (con la zona segheria: tutti)
+    this.baseCollegamenti = palizzata.baseCollegamenti;
+    this.zonaAperta = false;
     this.effetti = effetti;
     this.livello = 0;
     this.maxHp = CONFIG.segheria.hpMura;
@@ -94,8 +100,38 @@ export class Mura {
     this.pezzi = []; // tutti i pezzi aggiunti dai miglioramenti: { mesh, indice, livello, ritardo, posizione, rotazione, scala }
     this.creaRocce(genitore);
     this.creaMetallo(genitore, palizzata.collegamenti);
+    this.contaIstanze();
     this.aggiornaPezzi();
     this.aggiorna(0);
+  }
+
+  // Quanti pezzi disegnare per tipo: solo quelli dei pali che ci sono davvero
+  contaIstanze() {
+    const n = this.quanti;
+    for (const mesh of [this.meshPali, this.meshPunte, this.meshNeve, this.rocce, this.crepe, this.schegge].flat()) mesh.count = n;
+    this.crepe.count = this.schegge.count = n * 2;
+    this.bulloni.count = n * ALTEZZE_FASCE.length * 2;
+    const fasce = this.zonaAperta ? this.fasce.userData.liberi / (ALTEZZE_FASCE.length * 2) : this.baseCollegamenti;
+    this.fasce.count = fasce * ALTEZZE_FASCE.length * 2;
+  }
+
+  // Gruppo 9: ci sono anche le mura della zona segheria, dello stesso materiale delle altre
+  apriZona() {
+    this.zonaAperta = true;
+    this.quanti = this.pali.length;
+    this.contaIstanze();
+    this.aggiornaPezzi();
+    this.aggiorna(0);
+  }
+
+  // I pali che ci sono davvero (quelli della zona segheria solo quando è costruita)...
+  get paliVisibili() {
+    return this.pali.slice(0, this.quanti);
+  }
+
+  // ...e quelli che i lupi possono mordere (non la vecchia fila di destra, che con la zona segheria sta in mezzo alla base)
+  get paliEsterni() {
+    return this.paliVisibili.filter((palo) => !(this.zonaAperta && palo.interno));
   }
 
   get ratio() {
@@ -139,6 +175,7 @@ export class Mura {
     const grandi = this.istanze(genitore, new THREE.ConeGeometry(0.24, 1.05, 5), roccia(0x9aa2ad), n);
     const piccole = this.istanze(genitore, new THREE.ConeGeometry(0.17, 0.7, 5), roccia(0x7f8894), n);
     const massi = this.istanze(genitore, new THREE.DodecahedronGeometry(0.24, 0), roccia(0x8b939e), n);
+    this.rocce = [grandi, piccole, massi]; // un pezzo per palo
     this.pali.forEach((palo, i) => {
       const { x: nx, z: nz } = palo.userData.normale;
       const fuori = new THREE.Vector3(nx, 0, nz);
@@ -169,6 +206,8 @@ export class Mura {
     const acciaio = new THREE.MeshStandardMaterial({ color: 0xb4bcc6, metalness: 0.7, roughness: 0.3 });
     const fasce = this.istanze(genitore, new THREE.BoxGeometry(1, 1, 1), ferro, collegamenti.length * ALTEZZE_FASCE.length * 2);
     const bulloni = this.istanze(genitore, new THREE.CylinderGeometry(0.05, 0.05, 0.05, 6), acciaio, this.pali.length * ALTEZZE_FASCE.length * 2);
+    this.fasce = fasce;
+    this.bulloni = bulloni;
     // il palo è più sottile in alto: a questa altezza quanto sporge dalla sua linea
     const raggioA = (y) => R_PALO - (y / ALTEZZA_PALO) * (R_PALO - R_PALO_CIMA);
     for (const [a, b] of collegamenti) {
@@ -231,6 +270,7 @@ export class Mura {
     let colpito = 0;
     let distanza = Infinity;
     this.stati.forEach((stato, i) => {
+      if (i >= this.quanti || (this.zonaAperta && this.pali[i].interno)) return; // non c'è ancora, o sta in mezzo alla base
       const d = Math.hypot(stato.x - x, stato.z - z);
       if (d < distanza) {
         distanza = d;
@@ -239,7 +279,7 @@ export class Mura {
     });
     for (let k = -1; k <= 1; k++) {
       const stato = this.stati[colpito + k];
-      if (stato) stato.tremore = Math.max(stato.tremore, k === 0 ? forza : forza * 0.5);
+      if (stato && colpito + k < this.quanti) stato.tremore = Math.max(stato.tremore, k === 0 ? forza : forza * 0.5);
     }
     const { x: px, z: pz } = this.stati[colpito];
     const { x: nx, z: nz } = this.pali[colpito].userData.normale;
@@ -339,7 +379,9 @@ export class Mura {
     const scala = new THREE.Vector3();
     const toccate = new Set();
     for (const pezzo of this.pezzi) {
-      const f = this.comparsa(pezzo.livello, pezzo.ritardo);
+      // con la zona segheria la vecchia fila di destra sta in mezzo alla base: niente rocce
+      const nascosto = this.zonaAperta && pezzo.livello === 1 && this.pali[pezzo.indice].interno;
+      const f = nascosto ? 0 : this.comparsa(pezzo.livello, pezzo.ritardo);
       scala.copy(pezzo.scala).multiplyScalar(Math.max(0.0001, f));
       pezzo.mesh.setMatrixAt(pezzo.indice, m4.compose(pezzo.posizione, pezzo.rotazione, scala));
       toccate.add(pezzo.mesh);
@@ -371,7 +413,7 @@ export class Mura {
     const v = this.ratioVisivo;
 
     const verso = (attuale, voluto) => attuale + THREE.MathUtils.clamp(voluto - attuale, -dt * 2, dt * 2);
-    for (let i = 0; i < this.pali.length; i++) {
+    for (let i = 0; i < this.quanti; i++) {
       const stato = this.stati[i];
       // ogni palo si rovina a un punto un po' diverso (secondo i suoi numeri a caso)
       const [c1, c2, c3] = stato.caso;

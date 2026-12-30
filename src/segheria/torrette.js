@@ -10,6 +10,8 @@
 //  tutto il lato: da un angolo all'altro, cancello compreso, dentro e fuori
 //  dalle mura, fino a "gittata" metri dalla linea delle mura. Non arriva
 //  mai all'altra metà della base.
+//  Con la zona segheria (Gruppo 9) le due torri di destra stanno sulle mura
+//  nuove, e verso l'interno arrivano più lontano: coprono tutta la zona.
 //  Livelli: 1-4 = le quattro torri (sinistra 1, destra 1, sinistra 2,
 //  destra 2), 5 e 6 = "Potenzia arcieri": frecce più forti e più rapide.
 //  Aspetto (vedi modelli/torretta.js), due cose indipendenti:
@@ -26,7 +28,7 @@ import { tinta } from '../modelli/materiali.js';
 import {
   creaTorretta, creaArco, creaFreccia, ALTEZZA_PIATTAFORMA, COLORI_BANDIERA,
 } from '../modelli/torretta.js';
-import { MAPPA } from './ambiente.js';
+import { MAPPA, LARGHEZZA_ZONA } from './ambiente.js';
 import { suoni } from '../motore/suoni.js';
 import { SUONO_MATERIALE } from './mura.js';
 
@@ -89,6 +91,14 @@ export class Torrette {
     torre.gruppo.add(arciere);
     torre.arciere = arciere;
     torre.perni = arciere.userData.perni;
+  }
+
+  // Gruppo 9: le torri di destra passano sulle mura nuove della zona segheria (MAPPA.torri è già cambiata)
+  apriZona(posizioni) {
+    this.torri.forEach((torre, i) => {
+      torre.posizione.copy(posizioni[i]);
+      torre.gruppo.position.copy(posizioni[i]);
+    });
   }
 
   // Il livello comprato: forza delle frecce, ricarica e gittata (per tutte le torri)
@@ -229,7 +239,7 @@ export class Torrette {
 
   // Il lupo più vicino tra quelli che questa torre difende: solo dal suo lato delle mura (sinistro o destro),
   // da un angolo all'altro (un po' oltre, per i lupi che girano l'angolo), al massimo "gittata" metri
-  // dalla linea delle mura, dentro o fuori
+  // dalla linea delle mura, dentro o fuori (con la zona segheria, a destra anche tutta la zona)
   lupoDaColpire(torre, lupi) {
     const M = MAPPA.mura;
     const gittata = this.livello.gittata;
@@ -237,7 +247,8 @@ export class Torrette {
     let distanzaMinima = Infinity;
     for (const lupo of lupi) {
       if (!lupo.vivo || Math.sign(lupo.x) !== torre.fuori) continue;
-      if (Math.abs(lupo.x - torre.posizione.x) > gittata) continue;
+      const fuori = (lupo.x - torre.posizione.x) * torre.fuori; // metri oltre le mura (negativo = dentro la base)
+      if (fuori > gittata || fuori < -(torre.fuori > 0 && MAPPA.zona.aperta ? gittata + LARGHEZZA_ZONA : gittata)) continue;
       if (lupo.z < M.fondo - OLTRE_GLI_ANGOLI || lupo.z > M.fronte + OLTRE_GLI_ANGOLI) continue;
       const d = Math.hypot(lupo.x - torre.posizione.x, lupo.z - torre.posizione.z);
       if (d < distanzaMinima) {

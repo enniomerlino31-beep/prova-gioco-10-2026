@@ -10,11 +10,13 @@
 //  invece di circa 1.000. I ritmi sono quelli del gioco vero (vedi ritmi). Senza aiutante la legna
 //  del secondario resta nella catasta; senza venditori non si vende niente. I lupi non fanno danni e i
 //  cacciatori non portano carne nuova (si vende solo quella già sul tavolo).
+//  Gruppo 9: con la falegnameria, il segantino e il falegname, un terzo della legna del secondario (parteOffline) diventa fasci di
+//  legna già venduti (1 unità di legna = 0,6 assi = 0,3 fasci). Sedie e slitte si fanno solo giocando.
 //  Sotto "minimoMinuti" di assenza non succede niente; oltre "massimoOre"
 //  non succede più niente (CONFIG.offline).
 // =====================================================================
 
-import { CONFIG } from '../config.js';
+import { CONFIG, PASSO_ZONA } from '../config.js';
 import { registraVendita } from '../economia.js';
 import { MAPPA } from './ambiente.js';
 import { ZONA_Z, SPAZIO_FILA } from './sportello.js';
@@ -74,6 +76,11 @@ export function lavoroOffline(stato, secondi) {
   const livelloVenditore = CONFIG.miglioramenti.venditore[(m.venditore?.comprati ?? 0) - 1] ?? null;
   const ritmo = vendeLegna || vendeCarne ? ritmi(vendeCarne ? livelloVenditore?.rapidita ?? 1 : 1, vendeCarne) : null;
 
+  // Gruppo 9: la parte della legna del secondario che va alla segheria (solo se c'è tutto e tutti e due lavorano)
+  const L = CONFIG.laboratorio;
+  const conFalegnameria = (m.zona?.comprati ?? 0) >= PASSO_ZONA.falegname && lavora('segantino') && lavora('falegname');
+  let inSegheria = 0;
+
   // solo la legna del secondario può essere venduta: "inCatasta" è quella che l'aiutante deve ancora portare,
   // "sulBanco" quella già sul banco (la legna vera della catasta e del banco non si tocca)
   let inCatasta = 0;
@@ -90,7 +97,9 @@ export function lavoroOffline(stato, secondi) {
       mancano -= dt;
       while (mancano <= 0) {
         mancano += durataGiro();
-        inCatasta += CONFIG.lavoratori.legnaSecondario;
+        const perSegheria = conFalegnameria ? CONFIG.lavoratori.legnaSecondario * L.parteOffline : 0;
+        inSegheria += perSegheria;
+        inCatasta += CONFIG.lavoratori.legnaSecondario - perSegheria;
         legnaPortata += CONFIG.lavoratori.legnaSecondario;
       }
     }
@@ -111,9 +120,15 @@ export function lavoroOffline(stato, secondi) {
 
   // unità intere: la legna del secondario non venduta resta (quella già sul banco sul banco, il resto nella catasta);
   // la legna che c'era prima (delle corse) è come l'ha lasciata il giocatore
+  // i fasci si contano interi; la legna che avanza torna nella catasta
+  const { assi, prezzo: prezzoFascio } = L.prodotti.fascio;
+  const legnaPerFascio = (assi / L.assiPerTronco) * L.legnaPerTronco;
+  const fasci = Math.floor(inSegheria / legnaPerFascio + 1e-6);
+  const incassoFasci = fasci * prezzoFascio;
+  const legnaDeiFasci = Math.round(fasci * legnaPerFascio);
   legnaVenduta = Math.floor(legnaVenduta);
   carneVenduta = Math.floor(carneVenduta);
-  const restano = legnaPortata - legnaVenduta;
+  const restano = Math.max(0, legnaPortata - legnaDeiFasci - legnaVenduta);
   const restaSulBanco = Math.min(restano, Math.max(0, Math.round(sulBanco)));
   stato.sportelli.legna += restaSulBanco;
   stato.catasta += restano - restaSulBanco;
@@ -128,6 +143,7 @@ export function lavoroOffline(stato, secondi) {
   const incassoCarne = carneVenduta * prezzoCarne;
   if (legnaVenduta > 0) registraVendita(stato, 'legna', legnaVenduta, incassoLegna);
   if (carneVenduta > 0) registraVendita(stato, 'carne', carneVenduta, incassoCarne);
+  if (fasci > 0) registraVendita(stato, 'mobili', fasci, incassoFasci);
   stato.guadagnoTotale += mance;
-  return { legnaPortata, legnaVenduta, carneVenduta, monete: incassoLegna + incassoCarne + mance };
+  return { legnaPortata, legnaVenduta, carneVenduta, fasci, monete: incassoLegna + incassoCarne + incassoFasci + mance };
 }

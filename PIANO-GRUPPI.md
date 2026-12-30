@@ -44,18 +44,74 @@ Come si lavora: un gruppo alla volta; dopo ogni gruppo una verifica veloce (il g
 ## Cosa resta da fare
 
 Piano dato dall'utente il 2026-10-30 (testo originale). Si lavora un gruppo alla volta, nell'ordine 6 → 11.
-**Stato (aggiornato il 2026-12-30): il Gruppo 6 è FATTO, approvato e salvato (734bc33). Il Gruppo 7 è FATTO, provato e approvato dall'utente, unito a `main` (commit finale a15cb86, avanzamento semplice, cronologia non riscritta) e inviato su GitHub; il ramo `bozza-gruppo7` è chiuso (resta su GitHub, identico a `main`). Il Gruppo 8 è FATTO, provato e approvato dall'utente il 2026-12-30, unito a `main` nello stesso modo; il ramo `bozza-gruppo8` è chiuso. Restano da fare: la proposta di durata dei lavori (sotto, NON applicata, aspetta l'ok dell'utente) e i Gruppi 9-11 (non iniziati).**
+**Stato (aggiornato il 2026-12-30): il Gruppo 6 è FATTO, approvato e salvato (734bc33). Il Gruppo 7 è FATTO, provato e approvato dall'utente, unito a `main` (commit finale a15cb86, avanzamento semplice, cronologia non riscritta) e inviato su GitHub; il ramo `bozza-gruppo7` è chiuso (resta su GitHub, identico a `main`). Il Gruppo 8 è FATTO, provato e approvato dall'utente il 2026-12-30, unito a `main` nello stesso modo; il ramo `bozza-gruppo8` è chiuso. Restano da fare: la proposta di durata dei lavori (sotto, NON applicata, aspetta l'ok dell'utente) e i Gruppi 10-11 (non iniziati). Il Gruppo 9 è COSTRUITO, IN ATTESA DELLA PROVA DELL'UTENTE: è salvato sul ramo `bozza-gruppo9` (anche su GitHub), NON unito a `main`; il gioco online resta al Gruppo 8.**
 Gruppo 6, com'è fatto: vedi README, “Avvisi delle novità”. Il sistema è in `src/avvisi.js`: per aggiungere un avviso (anche nei Gruppi 8-11: giornata, personale, nuove zone, affumicatoio, clienti...) basta un testo in `AVVISI` e una riga in `controllaAvvisi` (`segheria.js` per la base, `corsa.js` per la corsa).
 
 ### Come riprendere (aggiornato il 2026-12-30)
 
-1. Si lavora su `main` (i Gruppi 7 e 8 sono uniti; i rami `bozza-gruppo7` e `bozza-gruppo8` sono chiusi). Per ogni gruppo nuovo conviene un ramo di bozza nuovo (`git checkout -b bozza-gruppo9`) e l'unione a `main` solo dopo il via dell'utente.
+1. **Prima di tutto la prova del Gruppo 9** (vedi la sezione “GRUPPO 9” qui sotto). Il Gruppo 9 è sul ramo `bozza-gruppo9` (vedi README, “Zona segheria e falegnameria”); il resto è su `main` (i Gruppi 7 e 8 sono uniti; i rami `bozza-gruppo7` e `bozza-gruppo8` sono chiusi). Per ogni gruppo nuovo conviene un ramo di bozza nuovo (per esempio `git checkout -b bozza-gruppo10`) e l'unione a `main` solo dopo il via dell'utente.
 2. Riaccendere il server di prova: `npm run dev` e aprire `http://localhost:5173/?reset&ricco&cantieri=1` (sul telefono: l'indirizzo di rete che stampa Vite). Per una partita pulita senza toccare il salvataggio della 5173: un secondo server su un'altra porta (`npx vite --host --port 5174`) con `?reset&senzatutorial`: il salvataggio del browser è separato per porta.
-3. Prima cosa da decidere con l'utente: la proposta di durata dei lavori (tabella più sotto, NON applicata). Poi il Gruppo 9 (zona lavorazione legna): prima solo uno screenshot della mappa e una proposta di dove mettere le zone 9-11, senza codice.
+3. Prima cosa da decidere con l'utente: la proposta di durata dei lavori (tabella più sotto, NON applicata). Prova del Gruppo 9: `http://localhost:5174/?reset&zona&cantieri=0.1`. Per il Gruppo 10: prima solo la proposta, senza codice.
+
+### GRUPPO 9 (zona segheria e falegnameria): IN ATTESA DELLA PROVA DELL'UTENTE
+
+**STATO (2026-12-30):** costruito e controllato da Code, salvato sul ramo `bozza-gruppo9` e inviato su GitHub. **NON unire a `main`** finché l'utente non scrive "provato, ok": il gioco online deve restare al Gruppo 8. Come funziona e con che numeri: README, “Zona segheria e falegnameria”.
+
+**Come riaccendere il server** (dalla cartella del progetto):
+1. `git checkout bozza-gruppo9`
+2. `npm install` (solo se manca la cartella `node_modules`)
+3. `npx vite --host --port 5174`
+
+**Indirizzi di prova** (telefono: stesso Wi-Fi; `192.168.1.52` può cambiare, vale l'indirizzo “Network” che stampa Vite):
+
+| Cosa si prova | Computer | Telefono |
+|---|---|---|
+| Costruire la zona, lavori veloci | `http://localhost:5174/?reset&zona&cantieri=0.1` | `http://192.168.1.52:5174/?reset&zona&cantieri=0.1` |
+| Costruire la zona, tempi veri | `http://localhost:5174/?reset&zona` | `http://192.168.1.52:5174/?reset&zona` |
+| Zona già completa | `http://localhost:5174/?reset&tuttocomprato` | `http://192.168.1.52:5174/?reset&tuttocomprato` |
+
+`reset` cancella la partita salvata a quell'indirizzo. I server con i pulsanti gialli (porte 5176, 5177 e 5178) usavano file temporanei fuori dal progetto: se non ci sono più, bastano gli indirizzi qui sopra, oppure si rifanno.
+
+**Cosa provare:**
+1. Espandi: il cerchio a destra dentro le mura; la base si allarga, torri e cancello si spostano.
+2. Sega a mano: portare la legna sul cerchio, diventa assi.
+3. Acquisti in ordine: Segantino, Falegnameria, Falegname, Sedie, Sega veloce, Slitte, Attrezzi migliori.
+4. Sportello MOBILI: i clienti comprano, le monete si raccolgono nel cerchio accanto.
+5. Rinforzo in metallo e Potenzia arcieri: meno monete, ma anche assi (partono da sole dalla pila).
+6. Personale: segantino e falegname nel menu, con paga, sonno, Licenzia e Richiama.
+7. Lupi da destra, lavori che finiscono durante una corsa, guadagni a gioco chiuso (`?offline=60`, serve il boscaiolo secondario).
+8. Prezzi e ritmo; suoni (riusati quelli esistenti, Code non può ascoltarli); fluidità su un telefono vero (non misurata).
+
+**Avvisi nuovi:**
+
+| Nome | Titolo | Testo |
+|---|---|---|
+| `espandi` | Nuovo spazio! | Allarga la base: avrai la segheria. |
+| `segheria` | Ecco la segheria! | Porta legna alla sega: diventa assi. |
+| `serviAssi` | Ora servono le assi! | Sul cerchio partono da sole dalla pila. |
+| `segantino` | Il segantino! | Prende la legna e fa le assi da solo. |
+| `falegnameria` | La falegnameria! | Con le assi costruisci cose da vendere. |
+| `falegname` | Il falegname! | Costruisce tutto lui, senza di te. |
+| `nuovoProdotto` | Nuovo prodotto! | Si vende a un prezzo più alto. |
+| `primaVenditaMobili` | Prima vendita! | Le monete sono accanto allo sportello MOBILI. |
+| `laboratorioFermo` | La sega è ferma! | Serve più legna nella catasta. |
+| `scaffalePieno` | Scaffale pieno! | Aspetta i clienti: poi si riparte. |
+
+**Decisioni prese da solo (da confermare con la prova):**
+- A gioco chiuso si vendono solo fasci di legna (un terzo della legna del secondario), non sedie e slitte: circa 1.000 monete all'ora invece di 600.
+- Durante le corse segheria e falegnameria stanno ferme.
+- Il segantino lascia sempre 50 legna nella catasta.
+- Il falegname, se le assi non arrivano per 8 secondi, costruisce un prodotto più piccolo.
+- Lo sportello MOBILI non ha un venditore: i clienti si servono da soli.
+- I lavori di Espandi e quelli di mura o torri non si fanno insieme; Espandi aspetta se il lupo gigante è proprio lì.
+- Durante i lavori di Espandi lupi e cacciatori possono passare attraverso i teli; all'apertura i lupi rimasti dentro vanno via e la carne a terra finisce allo sportello CARNE.
+- La falegnameria compare subito, senza cantiere.
+- Un acquisto già pagato in parte prima di Espandi resta al vecchio prezzo, senza assi.
+- Comando di prova `?zona`.
 
 ### GRUPPO 8 (giornata e personale): piano APPROVATO dall'utente il 2026-10-31 (paga media e margine di 30 s scelti; pulsante "Sveglia" nel menu oltre a tocco e avvicinamento; offline invariato). Fatto in sottogruppi A-E, provato e approvato il 2026-12-30
 
-**STATO (2026-12-30): il Gruppo 8 è FATTO, PROVATO E APPROVATO DALL'UTENTE, unito a `main`** (avanzamento semplice, cronologia non riscritta) e inviato su GitHub. Dopo la prova è cambiata solo la frase dell'avviso “Una nuova giornata!”: “la paga parte da sola, con le tue monete”. Il Gruppo 9 NON è iniziato.
+**STATO (2026-12-30): il Gruppo 8 è FATTO, PROVATO E APPROVATO DALL'UTENTE, unito a `main`** (avanzamento semplice, cronologia non riscritta) e inviato su GitHub. Dopo la prova è cambiata solo la frase dell'avviso “Una nuova giornata!”: “la paga parte da sola, con le tue monete”.
 
 **Indirizzo di prova** (partita pulita sulla porta 5174; serve `npm run dev -- --port 5174` o `npx vite --host --port 5174`):
 `http://localhost:5174/?reset&senzatutorial&ricco&giornata=30&stanchezza=10`  (telefono: sostituire `localhost` con l'indirizzo di rete che stampa Vite, per esempio `192.168.1.52`). `giornata=30` = giornata di 30 secondi, `stanchezza=10` = si stancano dopo 10-15 secondi (solo prove). Senza questi due comandi si prova la partita normale (giornata 270 s, stanchezza 150-210 s).
@@ -203,6 +259,6 @@ regolali tu in base all'economia rallentata.
 
 Note per chi lavora sul piano:
 - Il Gruppo 6 nel piano è solo un titolo: prima di iniziarlo va chiesto all'utente quali avvisi e quali mini tutorial vuole (il Gruppo 7 ha aggiunto “legna in esaurimento” e gli altri avvisi della nuova economia, quindi non vanno fatti due volte).
-- Il Gruppo 9 deve cominciare con uno screenshot della mappa e una proposta all'utente su dove mettere le zone dei Gruppi 9-11, **prima** di costruire.
+- (Fatto: proposta accettata il 2026-12-30, zona a destra) Il Gruppo 9 deve cominciare con uno screenshot della mappa e una proposta all'utente su dove mettere le zone dei Gruppi 9-11, **prima** di costruire.
 - Il Gruppo 11 deve aggiornare anche `PIANO-ESPANSIONI.md`.
 - Le espansioni già descritte in `PIANO-ESPANSIONI.md` (zona clienti con falò, affumicatoio, canile, casa dei lavoratori, grande magazzino) restano da fare dopo questi gruppi, una alla volta, solo quando lo dice l’utente.

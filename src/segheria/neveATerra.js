@@ -14,7 +14,8 @@
 import * as THREE from 'three';
 
 // Zona dove si cammina (il boscaiolo può uscire dalle mura fin qui): qui la neve è quasi piatta
-const ZONA = { xMin: -22, xMax: 22, zMin: -17.5, zMax: 18.5 };
+// (a destra arriva più in là: c'è il posto per la zona segheria del Gruppo 9)
+const ZONA = { xMin: -22, xMax: 34, zMin: -17.5, zMax: 18.5 };
 const BIANCO = new THREE.Color(0xf7fbff);
 const AZZURRO = new THREE.Color(0xd9e7f6);
 
@@ -39,10 +40,10 @@ function coloraPunti(geometria, quanto) {
 }
 
 // Un terreno: piano orizzontale con i punti alzati da "altezza(x, z)"
-function creaTerreno(larghezza, profondita, segmentiX, segmentiZ, centroZ, altezza, quanto) {
+function creaTerreno(larghezza, profondita, segmentiX, segmentiZ, centroX, centroZ, altezza, quanto) {
   const geometria = new THREE.PlaneGeometry(larghezza, profondita, segmentiX, segmentiZ);
   geometria.rotateX(-Math.PI / 2);
-  geometria.translate(0, 0, centroZ);
+  geometria.translate(centroX, 0, centroZ);
   const pos = geometria.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, altezza(pos.getX(i), pos.getZ(i)));
   geometria.computeVertexNormals();
@@ -64,7 +65,7 @@ export function creaNeveATerra(scena, distanzaDalSentiero) {
   // Dove si cammina: quadretti fitti, onde di pochi centimetri, sempre un po' sotto i piedi
   // (così personaggi, impronte e cerchi restano sopra la neve)
   const vicino = creaTerreno(
-    ZONA.xMax - ZONA.xMin, ZONA.zMax - ZONA.zMin, 110, 90, (ZONA.zMin + ZONA.zMax) / 2,
+    ZONA.xMax - ZONA.xMin, ZONA.zMax - ZONA.zMin, 130, 90, (ZONA.xMin + ZONA.xMax) / 2, (ZONA.zMin + ZONA.zMax) / 2,
     (x, z) => -0.045 + onde(x, z) * 0.033,
     (x, z) => 0.35 + onde(x, z) * 0.65
   );
@@ -72,7 +73,7 @@ export function creaNeveATerra(scena, distanzaDalSentiero) {
 
   // Tutto intorno, fino all'orizzonte: sotto la zona vicina resta nascosto; fuori si alza in dune morbide
   const lontano = creaTerreno(
-    200, 200, 100, 100, 0,
+    200, 200, 100, 100, 0, 0,
     (x, z) => -0.07 + Math.min(1, fuoriZona(x, z) / 6) * (0.15 + onde(x * 0.4, z * 0.4) * 0.3) * THREE.MathUtils.smoothstep(distanzaDalSentiero(x, z), 3.2, 7),
     (x, z) => 0.3 + onde(x * 0.5, z * 0.5) * 0.7
   );
@@ -150,6 +151,16 @@ export function creaNeveATerra(scena, distanzaDalSentiero) {
   scena.add(scintillio);
 
   return {
+    // Toglie i mucchietti che stanno dove si costruisce (Gruppo 9); dove(x, z): vero se il punto va liberato
+    togliMucchietti(dove) {
+      const punto = new THREE.Vector3();
+      for (let i = 0; i < quanti; i++) {
+        mucchietti.getMatrixAt(i, m);
+        punto.setFromMatrixPosition(m);
+        if (dove(punto.x, punto.z)) mucchietti.setMatrixAt(i, m.makeScale(0, 0, 0).setPosition(punto));
+      }
+      mucchietti.instanceMatrix.needsUpdate = true;
+    },
     aggiorna(dt) {
       materiale.uniforms.tempo.value += dt;
     },

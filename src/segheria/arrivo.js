@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { creaLavoratore } from '../modelli/boscaiolo.js';
 import { animaPersona } from '../modelli/animazioni.js';
-import { MAPPA } from './ambiente.js';
+import { MAPPA, dentroLaZona } from './ambiente.js';
 
 // Com'è vestito ogni tipo di lavoratore (gli stessi colori dei lavoratori veri)
 export const ASPETTO = {
@@ -18,6 +18,8 @@ export const ASPETTO = {
   venditore: { berretto: 0xf2b632, berrettoScuro: 0xc98f1c, giacca: 0xf1ead8, senzaAscia: true },
   cacciatore: { berretto: 0x3d7a34, berrettoScuro: 0x2b5a25, giacca: 0x8a6239 },
   secondario: { berretto: 0x8e4fc4, berrettoScuro: 0x6a3596 },
+  segantino: { berretto: 0xf07f2e, berrettoScuro: 0xbf5a14, giacca: 0x5d6b7a, senzaAscia: true },   // Gruppo 9
+  falegname: { berretto: 0x1fa79a, berrettoScuro: 0x147a70, giacca: 0xc9a36a, senzaAscia: true },
 };
 
 // Da che cancello arriva chi deve andare in un posto: quello del suo lato (sinistro o destro)
@@ -25,13 +27,20 @@ export function cancelloPerArrivare(posto) {
   return posto.x < 0 ? MAPPA.cancelli.foresta : MAPPA.cancelli.destra;
 }
 
-// La strada che fa: fuori dal cancello, dentro il cancello, il suo posto
+// La strada che fa: fuori dal cancello, dentro il cancello, il suo posto. Con la zona segheria (Gruppo 9) chi arriva da destra
+// attraversa la zona e il passaggio; il falegname gira attorno alla falegnameria
 export function stradaDiArrivo(posto) {
   const cancello = cancelloPerArrivare(posto);
   const verso = Math.sign(cancello.x); // -1 = lato sinistro, 1 = lato destro
+  const inMezzo = [];
+  if (verso > 0 && MAPPA.zona.aperta) {
+    if (!dentroLaZona(posto.x, posto.z)) inMezzo.push(MAPPA.zona.passaggio[1].clone(), MAPPA.zona.passaggio[0].clone());
+    else if (posto.z > MAPPA.zona.falegnameria.z) inMezzo.push(new THREE.Vector3(21.4, 0, cancello.z), new THREE.Vector3(21.4, 0, MAPPA.zona.banco.z + 0.2));
+  }
   return [
     new THREE.Vector3(cancello.x + verso * 2.6, 0, cancello.z),
     new THREE.Vector3(cancello.x - verso * 1.2, 0, cancello.z),
+    ...inMezzo,
     new THREE.Vector3(posto.x, 0, posto.z),
   ];
 }

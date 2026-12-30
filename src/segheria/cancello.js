@@ -7,6 +7,8 @@
 //  Il cancello della CORSA ha anche un cerchio a terra: se il boscaiolo ci
 //  resta per "tempoCancello" secondi (il cerchio si riempie), parte una
 //  nuova corsa. Quello della FORESTA serve solo per uscire.
+//  Con la zona segheria (Gruppo 9) il vecchio cancello di destra diventa un
+//  passaggio sempre aperto, senza ante (vedi diventaPassaggio).
 //  Misure "locali": z lungo le mura, x negativo = fuori dalla base
 //  (il cancello poi viene girato verso il suo lato delle mura).
 // =====================================================================
@@ -131,6 +133,13 @@ export class Cancello {
     this.gruppo.add(freccia);
   }
 
+  // Gruppo 9: via le ante, resta solo l'arco: si passa sempre
+  diventaPassaggio() {
+    this.passaggio = true;
+    this.apertura = 1;
+    for (const anta of this.ante) anta.perno.visible = false;
+  }
+
   // Le ante bloccano il passaggio finché non sono quasi del tutto aperte
   get ostacoli() {
     return this.apertura < 0.8 ? [...this.ostacoliPali, this.ostacoloAnte] : this.ostacoliPali;
@@ -144,6 +153,7 @@ export class Cancello {
   // Restituisce true quando il cerchio è pieno (= parte la corsa)
   // altri: posizioni di chi altro può aprire il cancello (es. il cacciatore), ma non far partire la corsa
   aggiorna(dt, posizioneBoscaiolo, altri = []) {
+    if (this.passaggio) return false;
     // Le ante si aprono verso l'esterno quando qualcuno si avvicina al varco, da dentro o da fuori
     const vicino = [posizioneBoscaiolo, ...altri].some(
       (p) => Math.hypot(p.x - this.posizione.x, p.z - this.posizione.z) < DISTANZA_APERTURA
@@ -167,6 +177,7 @@ export class Cancello {
   azzera() {
     this.carica = 0;
     this.riempimento?.scale.setScalar(0.001);
+    if (this.passaggio) return;
     this.apertura = 0;
     for (const anta of this.ante) anta.perno.rotation.y = 0;
   }

@@ -1,24 +1,24 @@
 // =====================================================================
 //  IL PERSONALE (Gruppo 8): paga, licenziare e assumere
-//  Ogni lavoratore a pagamento (aiutante, i due cacciatori, il venditore della carne, il boscaiolo secondario) ha uno stato nel
+//  Ogni lavoratore a pagamento (aiutante, i due cacciatori, il venditore della carne, dal Gruppo 9 segantino e falegname, il boscaiolo secondario) ha uno stato nel
 //  salvataggio (stato.personale): 'lavora', 'attesa' (a fine giornata non c'erano le monete: resta al lavoro e viene pagato con le
 //  prime monete che arrivano, entro CONFIG.personale.margine secondi), 'casa' (non è stato pagato in tempo: aspetta di essere
 //  richiamato) o 'licenziato'. Il PRIMO acquisto resta quello dei cerchi (prezzi invariati); poi Richiama/Assumi costa UNA paga.
 //  Il venditore della legna è gratuito: non ha paga e non si licenzia. Gli arcieri non sono personale.
-//  A fine giornata (Segheria.fineGiornata) si paga: venditore carne, aiutante, cacciatori, boscaiolo secondario, finché ci sono monete.
+//  A fine giornata (Segheria.fineGiornata) si paga: venditore carne, aiutante, cacciatori, segantino, falegname, boscaiolo secondario, finché ci sono monete.
 //  Chi esce lo fa a piedi dal cancello (PartenzaLavoratore); chi rientra arriva a piedi (ArrivoLavoratore), come con l'acquisto.
 //  Se il lavoratore sta facendo qualcosa che non si può interrompere (legna o carne in volo) esce appena finisce.
 // =====================================================================
 
 import * as THREE from 'three';
-import { CONFIG } from '../config.js';
+import { CONFIG, PASSO_ZONA } from '../config.js';
 import { LAVORATORI } from '../salvataggio.js';
 import { MAPPA } from './ambiente.js';
 import { postoVenditore } from './venditore.js';
 import { durataGiro } from './secondario.js';
 import { PartenzaLavoratore } from './arrivo.js';
 
-const NOMI = { aiutante: 'Aiutante', cacciatore0: 'Cacciatore', cacciatore1: 'Secondo cacciatore', venditoreCarne: 'Venditore carne', secondario: 'Boscaiolo secondario' };
+const NOMI = { aiutante: 'Aiutante', cacciatore0: 'Cacciatore', cacciatore1: 'Secondo cacciatore', venditoreCarne: 'Venditore carne', segantino: 'Segantino', falegname: 'Falegname', secondario: 'Boscaiolo secondario' };
 
 export class Personale {
   constructor(base) {
@@ -37,6 +37,8 @@ export class Personale {
       case 'cacciatore0': return l.cacciatore > 0;
       case 'cacciatore1': return l.secondoCacciatore > 0;
       case 'venditoreCarne': return l.venditore > 0;
+      case 'segantino':
+      case 'falegname': return l.zona >= PASSO_ZONA[chiave];
       default: return l.boscaioloSecondario > 0;
     }
   }
@@ -60,6 +62,8 @@ export class Personale {
       case 'cacciatore0':
       case 'cacciatore1': return P.cacciatore[Math.max(0, l.cacciatore - 1)];
       case 'venditoreCarne': return P.venditore[Math.max(0, l.venditore - 1)];
+      case 'segantino': return P.segantino;
+      case 'falegname': return P.falegname;
       default: return P.secondario;
     }
   }
@@ -98,17 +102,19 @@ export class Personale {
       case 'cacciatore1': return b.cacciatori.find((c) => c.numero === 1) ?? null;
       case 'venditoreCarne': return b.sportelli.carne.venditore ?? null;
       case 'venditoreLegna': return b.sportelli.legna.venditore ?? null; // gratuito: non è nell'elenco, ma si può stancare
+      case 'segantino':
+      case 'falegname': return b.laboratorio?.[chiave] ?? null;
       default: return b.secondario;
     }
   }
 
   // ---- la paga ----
 
-  // A fine giornata: paga chi lavora, nell'ordine venditore carne, aiutante, cacciatori, secondario. Chi non può essere pagato
+  // A fine giornata: paga chi lavora, nell'ordine venditore carne, aiutante, cacciatori, segantino, falegname, secondario. Chi non può essere pagato
   // resta "in attesa" per il margine. Restituisce le monete pagate.
   pagaFineGiornata() {
     let totale = 0;
-    for (const chiave of ['venditoreCarne', 'aiutante', 'cacciatore0', 'cacciatore1', 'secondario']) {
+    for (const chiave of ['venditoreCarne', 'aiutante', 'cacciatore0', 'cacciatore1', 'segantino', 'falegname', 'secondario']) {
       if (!this.comprato(chiave) || this.stato(chiave) !== 'lavora') continue;
       const paga = this.paga(chiave);
       if (this.base.stato.soldi >= paga) {
@@ -181,6 +187,7 @@ export class Personale {
   // Si può togliere il lavoratore adesso, senza perdere legna o carne in volo?
   puoUscire(oggetto, chiave) {
     if (chiave === 'aiutante') return !oggetto.sequenza;
+    if (chiave === 'segantino') return oggetto.inVolo === 0;
     if (chiave === 'secondario') return oggetto.dalSlitta.length === 0;
     if (chiave.startsWith('cacciatore')) return oggetto.stato !== 'attesa';
     return true;
@@ -203,6 +210,9 @@ export class Personale {
       b.sportelli.carne.venditore = null;
       b.venditori = b.venditori.filter((v) => v !== o);
       this.parte('venditore', o);
+    } else if (chiave === 'segantino' || chiave === 'falegname') {
+      b.laboratorio.perdi(chiave); // la legna o le assi che portava tornano al loro posto
+      this.parte(chiave, o);
     } else {
       b.secondario = null;
       o.modello.parent?.remove(o.modello);
@@ -234,6 +244,8 @@ export class Personale {
     } else if (chiave === 'venditoreCarne') {
       const sportello = b.sportelli.carne;
       b.arrivaALavorare('venditore', postoVenditore(sportello), () => { if (ancora() && !sportello.venditore) b.venditori.push(b.creaVenditore(sportello, false)); });
+    } else if (chiave === 'segantino' || chiave === 'falegname') {
+      b.arrivaNellaZona(chiave);
     } else {
       b.arrivaALavorare('secondario', MAPPA.giroSecondario[0], () => { if (ancora() && !b.secondario) b.secondario = b.creaSecondario(durataGiro(), false); });
     }

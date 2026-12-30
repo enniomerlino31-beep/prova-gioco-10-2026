@@ -92,6 +92,8 @@ function alone(opacita, scala) {
   return sprite;
 }
 
+export const CICLO_SEGA = CICLO; // secondi di un giro completo del carrello
+
 export function creaSegheria() {
   const radice = new THREE.Group();
   const parti = [];
@@ -438,9 +440,11 @@ export function creaSegheria() {
   }
   imposta(0, false);
 
-  function aggiorna(dt) {
+  // passoSega: secondi del giro della sega che passano adesso (0 = la sega è ferma: serve alla segheria della base)
+  function aggiorna(dt, passoSega = dt) {
     dt = Math.min(dt, 0.1);
     stato.tempo += dt;
+    stato.tempoSega = (stato.tempoSega ?? 0) + passoSega;
     const t = stato.tempo;
 
     // pezzi nuovi che spuntano
@@ -456,10 +460,10 @@ export function creaSegheria() {
     }
 
     // la lama gira (quella grande più svelta)
-    perno.rotation.z -= dt * (stato.livello >= 2 ? 12 : 9);
+    perno.rotation.z -= passoSega * (stato.livello >= 2 ? 12 : 9);
 
     // il carrello: avanti piano fino alla lama, fermo a tagliare, indietro svelto, pausa
-    const tc = t % CICLO;
+    const tc = stato.tempoSega % CICLO;
     let x = TRONCO.partenza;
     let taglia = false;
     if (tc < FASI.avanti) {
@@ -473,7 +477,7 @@ export function creaSegheria() {
       x = THREE.MathUtils.lerp(TRONCO.taglio, TRONCO.partenza, u * u * (3 - 2 * u));
     }
     // la lama tocca il tronco quando la sua punta (a sinistra) arriva alla lama
-    taglia = taglia && x - TRONCO.lunghezza / 2 < LAMA.x + 0.02;
+    taglia = taglia && passoSega > 0 && x - TRONCO.lunghezza / 2 < LAMA.x + 0.02;
     carrello.position.x = x;
     carrello.position.y = taglia ? Math.sin(t * 90) * 0.008 : 0;
 

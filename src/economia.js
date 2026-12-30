@@ -11,7 +11,7 @@ export function prezzo(tipo, quantita) {
   return Math.round(prezzoUnitario * quantita);
 }
 
-// Registra una vendita nel salvataggio (servirà per sbloccare le basi più grandi)
+// Registra una vendita nel salvataggio (legna, carne o mobili; servirà per sbloccare le basi più grandi)
 export function registraVendita(stato, tipo, quantita, incasso) {
   stato.vendute[tipo] += quantita;
   stato.guadagnoTotale += incasso;

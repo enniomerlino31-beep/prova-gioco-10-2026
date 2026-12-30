@@ -5,6 +5,9 @@
 //  Le distanze sono in "metri" del mondo 3D (un boscaiolo è alto circa 1 metro).
 // =====================================================================
 
+// Gruppo 9: a che passo della fila ZONA (CONFIG.file.zona) si arriva comprando ogni cosa: è comprata quando i passi fatti sono almeno questi
+export const PASSO_ZONA = { espandi: 1, segantino: 2, falegnameria: 3, falegname: 4, sedie: 5, segaVeloce: 6, slitte: 7, attrezzi: 8 };
+
 export const CONFIG = {
   // ---------------- PISTA ----------------
   pista: {
@@ -307,6 +310,8 @@ export const CONFIG = {
     acquistoMassimo: 13,         // unità massime che compra un cliente
     tempoAcquisto: 1.0,          // secondi che il cliente aspetta allo sportello prima di iniziare a comprare
     intervalloPezzi: 0.4,        // secondi tra un pezzo e l'altro che il cliente prende dal bancone
+    probabilitaMobili: 0.25,     // Gruppo 9: probabilità che un cliente vada allo sportello MOBILI (solo se c'è un prodotto pronto)
+    filaMobili: 3,               // quanti clienti al massimo aspettano in fila davanti allo sportello MOBILI
     probabilitaCarne: 0.2,       // probabilità che un cliente voglia carne invece di legna (la carne ha meno clienti)
     // Inizio più veloce: finché non si comprano le mura di pietra i clienti arrivano più spesso, comprano
     // di più e più in fretta: tornando dalla prima corsa con la fila vuota, si incassano circa 250 monete
@@ -335,7 +340,7 @@ export const CONFIG = {
     // I prezzi sono pensati per arrivare al boscaiolo secondario in circa 15-20 minuti (il primo acquisto dopo circa 1 minuto).
     mura: [
       { nome: 'Mura di pietra', prezzo: 250, icona: 'pietra', hpMura: 800, cantiere: 6 },       // rocce appuntite alla base, verso fuori (passaggio del tutorial: prezzo e cantiere bassi)
-      { nome: 'Rinforzo in metallo', prezzo: 450, icona: 'metallo', hpMura: 1500, cantiere: 45 }, // assi di ferro con i bulloni tra i pali
+      { nome: 'Rinforzo in metallo', prezzo: 450, icona: 'metallo', hpMura: 1500, cantiere: 45, conAssi: { prezzo: 300, assi: 30 } }, // assi di ferro con i bulloni tra i pali. conAssi (Gruppo 9): il prezzo per chi ha la zona segheria, meno monete ma anche assi
     ],
     riparazione: [ // le mura recuperano vita da sole, lentamente (vita al secondo)
       { nome: 'Riparazione', prezzo: 250, icona: 'martello', vitaAlSecondo: 0.8 },
@@ -354,8 +359,8 @@ export const CONFIG = {
       { nome: 'Torretta destra 1', prezzo: 250, icona: 'torre', torri: 2, ricarica: 1.6, gittata: 8, danno: 3, aspetto: 0, cantiere: 10 },
       { nome: 'Torretta sinistra 2', prezzo: 400, icona: 'torre', torri: 3, ricarica: 1.6, gittata: 8, danno: 3, aspetto: 0, cantiere: 15 },
       { nome: 'Torretta destra 2', prezzo: 400, icona: 'torre', torri: 4, ricarica: 1.6, gittata: 8, danno: 3, aspetto: 0, cantiere: 20 },
-      { nome: 'Potenzia arcieri', prezzo: 800, icona: 'arco', torri: 4, ricarica: 1.2, gittata: 9, danno: 5, aspetto: 1, cantiere: 35 },     // 3 frecce per lupo
-      { nome: 'Potenzia arcieri 2', prezzo: 1500, icona: 'arcoOro', torri: 4, ricarica: 0.8, gittata: 10, danno: 8, aspetto: 2, cantiere: 50 }, // 2 frecce per lupo
+      { nome: 'Potenzia arcieri', prezzo: 800, icona: 'arco', torri: 4, ricarica: 1.2, gittata: 9, danno: 5, aspetto: 1, cantiere: 35, conAssi: { prezzo: 500, assi: 60 } },     // 3 frecce per lupo
+      { nome: 'Potenzia arcieri 2', prezzo: 1500, icona: 'arcoOro', torri: 4, ricarica: 0.8, gittata: 10, danno: 8, aspetto: 2, cantiere: 50, conAssi: { prezzo: 1000, assi: 90 } }, // 2 frecce per lupo
     ],
     // --- Lavoratori ---
     aiutante: [
@@ -388,6 +393,17 @@ export const CONFIG = {
     boscaioloSecondario: [
       { nome: 'Boscaiolo secondario', prezzo: 5000, icona: 'secondario' },
     ],
+    // --- La zona segheria e falegnameria (Gruppo 9) --- (i numeri delle lavorazioni sono in "laboratorio" più giù)
+    zona: [
+      { nome: 'Espandi', etichetta: 'Espandi', prezzo: 1500, icona: 'segheria', cantiere: 45 }, // la zona nuova a destra, con le sue mura e la segheria
+      { nome: 'Segantino', prezzo: 250, icona: 'segantino' },          // prende la legna dalla catasta e la sega da solo
+      { nome: 'Falegnameria', prezzo: 600, icona: 'falegnameria' },    // si costruiscono i fasci di legna e apre lo sportello MOBILI
+      { nome: 'Falegname', prezzo: 300, icona: 'falegname' },          // costruisce da solo
+      { nome: 'Sedie', prezzo: 400, icona: 'sedia' },
+      { nome: 'Sega veloce', prezzo: 600, icona: 'segaVeloce' },
+      { nome: 'Slitte', prezzo: 800, icona: 'slitta' },
+      { nome: 'Attrezzi migliori', etichetta: 'Attrezzi', prezzo: 800, icona: 'attrezzi' }, // la falegnameria lavora più in fretta
+    ],
     // --- Pavimento della base (solo aspetto) ---
     pavimentoPietra: [
       { nome: 'Pavimento in pietra', etichetta: 'Pietra', prezzo: 250, icona: 'pavimento' }, // etichetta: scritta sopra il cerchio; niente cantiere: compare subito dopo il pagamento
@@ -396,6 +412,29 @@ export const CONFIG = {
     // qualunque sia il prezzo (era a goccia nel Gruppo 7, poi ripristinato). Non c'entra con la durata dei cantieri.
     tempoPagamento: 1.5,
     tempoGratis: 1.2,        // il cerchio gratuito (venditore della legna) si riempie in questi secondi stando sopra
+  },
+
+  // ---------------- SEGHERIA E FALEGNAMERIA (Gruppo 9) ----------------
+  // La sega trasforma la legna in assi; con le assi la falegnameria costruisce i prodotti, che si vendono allo sportello MOBILI.
+  // Le due lavorazioni vanno avanti se c'è il lavoratore al suo posto, oppure se il boscaiolo sta sul cerchio.
+  laboratorio: {
+    legnaPerTronco: 5,       // unità di legna che servono per un taglio...
+    assiPerTronco: 3,        // ...e assi che ne escono
+    tempoTaglio: 4,          // secondi di un taglio
+    tempoTaglioVeloce: 2.5,  // secondi di un taglio con "Sega veloce"
+    assiMassime: 100,        // assi pronte al massimo: poi la sega si ferma
+    riservaCatasta: 50,      // il segantino lascia sempre almeno questa legna nella catasta (per lo sportello LEGNA)
+    caricoSegantino: 40,     // unità di legna che porta al massimo a ogni viaggio
+    caricoFalegname: 20,     // assi che porta al massimo dalla pila al banco
+    velocita: 3.2,           // velocità dei due lavoratori (metri al secondo)
+    scaffale: 12,            // prodotti pronti al massimo: poi la falegnameria si ferma
+    prodotti: {              // assi che servono, secondi per costruirlo, monete a cui si vende
+      fascio: { nome: 'Fascio di legna', assi: 2, tempo: 5, prezzo: 20 },
+      sedia: { nome: 'Sedia', assi: 4, tempo: 10, prezzo: 60 },
+      slitta: { nome: 'Slitta', assi: 10, tempo: 25, prezzo: 180 },
+    },
+    rapiditaAttrezzi: 1.5,   // con "Attrezzi migliori" si costruisce questo numero di volte più in fretta
+    parteOffline: 1 / 3,     // a gioco chiuso: parte della legna del boscaiolo secondario che diventa fasci di legna (con segantino e falegname)
   },
 
   // ---------------- CANTIERI ----------------
@@ -457,6 +496,18 @@ export const CONFIG = {
     secondario: [
       ['boscaioloSecondario', 0], // Boscaiolo secondario
     ],
+    // Gruppo 9: compare con le quattro torrette e tutti i lavoratori assunti (vedi aggiornaVisibilita). Non serve per il secondario.
+    // L'ordine conta: vedi PASSO_ZONA in cima a questo file
+    zona: [
+      ['zona', 0],        // Espandi (con la segheria)
+      ['zona', 1],        // Segantino
+      ['zona', 2],        // Falegnameria (fasci di legna)
+      ['zona', 3],        // Falegname
+      ['zona', 4],        // Sedie
+      ['zona', 5],        // Sega veloce
+      ['zona', 6],        // Slitte
+      ['zona', 7],        // Attrezzi migliori
+    ],
   },
 
   // ---------------- IMPRONTE NELLA NEVE ----------------
@@ -494,13 +545,15 @@ export const CONFIG = {
   },
 
   // ---------------- IL PERSONALE: PAGA E STANCHEZZA (Gruppo 8) ----------------
-  // Paga al giorno scelta dall'utente (opzione "media", massimo 185 al giorno). Il venditore della legna è gratuito: niente paga,
+  // Paga al giorno scelta dall'utente (opzione "media", massimo 185 al giorno, 240 con segantino e falegname). Il venditore della legna è gratuito: niente paga,
   // non si licenzia. Gli arcieri non sono personale (fanno parte delle torrette).
   personale: {
     paghe: {
       aiutante: 25,
       cacciatore: [25, 40],      // livello "Cacciatore", "Cacciatore esperto" (vale per tutti e due)
       venditore: [25, 40, 60],   // "Venditore della carne", "svelto", "esperto"
+      segantino: 25,             // Gruppo 9
+      falegname: 30,
       secondario: 20,
     },
     margine: 30,             // secondi "in attesa di paga": chi non viene pagato resta al lavoro e viene pagato con le prime monete; poi va a casa

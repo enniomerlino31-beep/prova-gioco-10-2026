@@ -25,15 +25,18 @@ function statoIniziale() {
       venditoreLegna: { comprati: 0, pagato: 0 }, // il venditore della legna (gratuito, il primo cerchio dopo il tutorial)
       pavimentoPietra: { comprati: 0, pagato: 0 },
       boscaioloSecondario: { comprati: 0, pagato: 0 },
+      zona: { comprati: 0, pagato: 0 },        // Gruppo 9: la zona segheria e falegnameria (i passi di CONFIG.file.zona)
     },
     cantieri: [],                              // lavori in corso: [{ cerchio, rimasto, durata }] (secondi che mancano e durata intera); a fine lavori arriva il miglioramento
     file: {                                    // le file di cerchi: monete già messe nel loro prossimo acquisto
       legna: { pagato: 0 },
-      difesa: { pagato: 0 },
+      difesa: { pagato: 0 },                   // con la zona segheria anche "assi": quelle già messe (se manca si paga il prezzo di prima, solo monete)
       economia: { pagato: 0 },
       caccia: { pagato: 0 },
       secondario: { pagato: 0 },
+      zona: { pagato: 0 },
     },
+    zona: zonaIniziale(),                      // Gruppo 9: cosa c'è nella segheria e nella falegnameria
     secondarioMancano: null,                   // secondi al ritorno del boscaiolo secondario con la legna (null = non c'è)
     orologio: 0,                               // l'ora dell'ultimo salvataggio (millisecondi), per i guadagni mentre si è via
     bentornato: null,                          // guadagni di quando si era via, non ancora raccolti: { secondi, legna, monete }
@@ -42,7 +45,7 @@ function statoIniziale() {
                                                // 5 = con il venditore della legna gratuito e i cantieri (Gruppo 7; vedi carica)
     sportelli: { legna: 0, carne: 0 },         // merce esposta negli sportelli di vendita (unità; la carne della corsa arriva qui)
     soldiATerra: 0,                            // soldi lasciati dai clienti nel cerchio delle monete tra i due sportelli, da raccogliere
-    vendute: { legna: 0, carne: 0 },           // unità vendute in tutto (serviranno per sbloccare le basi)
+    vendute: { legna: 0, carne: 0, mobili: 0 },          // unità vendute in tutto (serviranno per sbloccare le basi)
     guadagnoTotale: 0,                         // tutti i soldi guadagnati da sempre
     corseFatte: 0,
     tutorial: 0,                               // a che passaggio del tutorial si è arrivati (3 = finito, non compare più)
@@ -56,9 +59,14 @@ function statoIniziale() {
 // Gruppo 8: per ogni lavoratore a pagamento lo stato: 'lavora', 'attesa' (non è stato pagato: ha ancora "attesa" secondi per essere
 // pagato con le prime monete), 'casa' (non pagato: aspetta di essere richiamato) o 'licenziato'. Conta solo se il lavoratore è stato
 // comprato (vedi miglioramenti). Il venditore della legna è gratuito e non compare qui.
-export const LAVORATORI = ['aiutante', 'cacciatore0', 'cacciatore1', 'venditoreCarne', 'secondario'];
+export const LAVORATORI = ['aiutante', 'cacciatore0', 'cacciatore1', 'venditoreCarne', 'segantino', 'falegname', 'secondario'];
 function personaleIniziale() {
   return Object.fromEntries(LAVORATORI.map((nome) => [nome, { stato: 'lavora', attesa: 0 }]));
+}
+
+// Gruppo 9: legna accanto alla sega, assi pronte, prodotti sullo scaffale e monete da raccogliere accanto allo sportello MOBILI
+function zonaIniziale() {
+  return { legna: 0, assi: 0, prodotti: { fascio: 0, sedia: 0, slitta: 0 }, soldi: 0 };
 }
 
 // Legge il salvataggio. Se non c'è (o è rovinato) riparte da una partita nuova.
@@ -165,6 +173,12 @@ export function carica() {
       const p = personale[nome];
       if (p && ['lavora', 'attesa', 'casa', 'licenziato'].includes(p.stato)) stato.personale[nome] = { stato: p.stato, attesa: Math.max(0, Number(p.attesa) || 0) };
     }
+    // Gruppo 9: nei salvataggi vecchi la zona segheria non c'è (0 passi) e i mobili venduti sono 0; i valori strani si sistemano
+    const intero = (valore) => Math.max(0, Math.floor(Number(valore)) || 0);
+    const zona = stato.zona && typeof stato.zona === 'object' ? stato.zona : {};
+    stato.zona = { legna: intero(zona.legna), assi: intero(zona.assi), prodotti: {}, soldi: intero(zona.soldi) };
+    for (const tipo of Object.keys(CONFIG.laboratorio.prodotti)) stato.zona.prodotti[tipo] = intero(zona.prodotti?.[tipo]);
+    stato.vendute = { ...statoIniziale().vendute, ...stato.vendute };
     // I cantieri: solo quelli scritti bene
     stato.cantieri = (Array.isArray(stato.cantieri) ? stato.cantieri : [])
       .filter((c) => c && typeof c.cerchio === 'string' && Number.isFinite(c.rimasto) && Number.isFinite(c.durata))
